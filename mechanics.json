@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "values": [
+    {"name":"Principali formati in apertura","group":"Apertura","value":"ZIP, 7Z, RAR, ISO, GZ, LZH","source":"ArcPro.exe 0x485db0"},
+    {"name":"Formati in scrittura","group":"Compressione","value":"ZIP, 7Z","source":"ArcPro.exe 0x436e10"},
+    {"name":"Formato iniziale","group":"Compressione","value":"ZIP","estimated":true},
+    {"name":"Livelli di compressione","group":"Compressione","value":"0, 3, 5, 9","estimated":true},
+    {"name":"Livello iniziale","group":"Compressione","value":5,"estimated":true},
+    {"name":"Scelta sottocartella","group":"Estrazione","value":true,"source":"ArcPro.exe 0x447190"},
+    {"name":"Scelta sovrascrittura","group":"Estrazione","value":true,"source":"ArcPro.exe 0x446fe0"},
+    {"name":"Comando verifica archivio","group":"Verifica","value":true,"source":"ArcPro.exe 0x4d41e0"},
+    {"name":"Invio statistiche","group":"Privacy","value":false,"source":"Rimosso su richiesta, ArcPro.exe 0x408df0 e installatore 0x421399"},
+    {"name":"Segnalazione remota arresti","group":"Privacy","value":false,"source":"Rimossa su richiesta, ArcPro.exe 0x41abf0"},
+    {"name":"Verifica remota dei file","group":"Privacy","value":false,"source":"Rimossa su richiesta, ArcPro.exe 0x49c8f0"}
+  ]
+}

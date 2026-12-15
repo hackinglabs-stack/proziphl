@@ -1,0 +1,137 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+mod archive;
+mod archive_sys;
+mod design;
+mod interface;
+
+use eframe::egui;
+use std::path::PathBuf;
+use std::time::Duration;
+
+struct ScreenCapture {
+    path: PathBuf,
+    frames: u16,
+    result: std::sync::Arc<std::sync::Mutex<Option<Result<(), String>>>>,
+}
+
+impl ScreenCapture {
+    fn draw(&mut self, ctx: &egui::Context) {
+        self.frames = self.frames.saturating_add(1);
+        if self.frames < 120 {
+            ctx.request_repaint_after(Duration::from_millis(12));
+        } else if self.frames == 120 {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(egui::UserData::default()));
+            ctx.request_repaint_after(Duration::from_millis(12));
+        } else {
+            let image = ctx.input(|input| {
+                input.events.iter().find_map(|event| match event {
+                    egui::Event::Screenshot { image, .. } => Some(image.clone()),
+                    _ => None,
+                })
+            });
+            if let Some(image) = image {
+                let pixels: Vec<_> = image
+                    .pixels
+                    .iter()
+                    .flat_map(|pixel| pixel.to_array())
+                    .collect();
+                let result = (|| {
+                    if let Some(parent) = self
+                        .path
+                        .parent()
+                        .filter(|path| !path.as_os_str().is_empty())
+                    {
+                        std::fs::create_dir_all(parent)?;
+                    }
+                    image::save_buffer_with_format(
+                        &self.path,
+                        &pixels,
+                        image.width() as u32,
+                        image.height() as u32,
+                        image::ColorType::Rgba8,
+                        image::ImageFormat::Png,
+                    )?;
+                    Ok(())
+                })()
+                .map_err(|error: Box<dyn std::error::Error>| error.to_string());
+                *self.result.lock().expect("screenshot result") = Some(result);
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            } else if self.frames < 360 {
+                ctx.request_repaint_after(Duration::from_millis(12));
+            } else {
+                *self.result.lock().expect("screenshot result") =
+                    Some(Err("Il disegno della finestra non è arrivato.".to_owned()));
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
+    }
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    archive::init();
+    let mut args = std::env::args_os().skip(1);
+    let mut screenshot = None;
+    let mut initial = None;
+    while let Some(arg) = args.next() {
+        if arg == "--screenshot" {
+            screenshot = Some(PathBuf::from(
+                args.next().ok_or("Specificare il percorso del PNG.")?,
+            ));
+        } else if initial.is_none() {
+            initial = Some(PathBuf::from(arg));
+        }
+    }
+    let capturing = screenshot.is_some();
+    let capture_result = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let capture = screenshot.map(|path| ScreenCapture {
+        path,
+        frames: 0,
+        result: capture_result.clone(),
+    });
+
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("ProZipHL")
+        .with_app_id("proziphl")
+        .with_inner_size([1120.0, 735.0])
+        .with_min_inner_size([770.0, 560.0])
+        .with_drag_and_drop(true);
+    if capturing {
+        viewport = viewport.with_active(false);
+        #[cfg(windows)]
+        {
+            viewport = viewport.with_window_level(egui::WindowLevel::AlwaysOnBottom);
+        }
+    }
+    let options = eframe::NativeOptions {
+        viewport,
+        persist_window: false,
+        hardware_acceleration: eframe::HardwareAcceleration::Preferred,
+        #[cfg(target_os = "macos")]
+        event_loop_builder: if capturing {
+            Some(Box::new(|builder| {
+                use winit::platform::macos::EventLoopBuilderExtMacOS;
+                builder.with_activate_ignoring_other_apps(false);
+            }))
+        } else {
+            None
+        },
+        ..Default::default()
+    };
+    eframe::run_native(
+        "ProZipHL",
+        options,
+        Box::new(move |cc| {
+            design::install(&cc.egui_ctx);
+            Ok(Box::new(interface::ProZip::new(capture, initial)))
+        }),
+    )?;
+    if capturing {
+        capture_result
+            .lock()
+            .expect("screenshot result")
+            .take()
+            .ok_or("La finestra è stata chiusa prima della cattura.")??;
+    }
+    Ok(())
+}

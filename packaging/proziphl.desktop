@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=ProZipHL
+GenericName=Archive Manager
+GenericName[it]=Gestore archivi
+Comment=Create, browse and extract archives locally
+Comment[it]=Crea, esplora ed estrai archivi in locale
+Exec=proziphl %f
+Icon=proziphl
+Terminal=false
+Categories=Utility;Archiving;Compression;
+MimeType=application/zip;application/x-7z-compressed;application/vnd.rar;application/x-rar;application/x-tar;application/gzip;application/x-compressed-tar;application/x-bzip2;application/x-xz;application/x-iso9660-image;

@@ -1,0 +1,967 @@
+use crate::archive_sys as lib;
+use std::collections::BTreeSet;
+use std::ffi::{CStr, CString};
+use std::fs::{self, File, OpenOptions};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
+use std::ptr::{self, NonNull};
+use std::sync::Once;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::UNIX_EPOCH;
+
+type Result<T> = io::Result<T>;
+const BLOCK: usize = 64 * 1024;
+pub const DEFAULT_LEVEL: u8 = 5;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Format {
+    Zip,
+    SevenZip,
+}
+
+impl Format {
+    pub fn extension(self) -> &'static str {
+        match self {
+            Self::Zip => "zip",
+            Self::SevenZip => "7z",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Zip => "ZIP",
+            Self::SevenZip => "7Z",
+        }
+    }
+
+    fn from_code(code: i32) -> Option<Self> {
+        match code & lib::FORMAT_MASK {
+            lib::FORMAT_ZIP => Some(Self::Zip),
+            lib::FORMAT_7Z => Some(Self::SevenZip),
+            _ => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    File,
+    Directory,
+    Other,
+}
+
+#[derive(Clone)]
+pub struct Item {
+    pub index: usize,
+    pub name: String,
+    pub bytes: u64,
+    pub kind: Kind,
+    pub encrypted: bool,
+    modified: i64,
+}
+
+pub struct Listing {
+    pub items: Vec<Item>,
+    pub format: String,
+    pub writable: Option<Format>,
+    pub encrypted: bool,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Conflict {
+    Skip,
+    Replace,
+}
+
+#[derive(Clone)]
+pub struct ExtractOptions {
+    pub destination: PathBuf,
+    pub subfolder: bool,
+    pub keep_folders: bool,
+    pub conflict: Conflict,
+}
+
+#[derive(Default)]
+pub struct Extraction {
+    pub written: usize,
+    pub skipped: usize,
+}
+
+pub fn init() {
+    static INIT: Once = Once::new();
+    #[cfg(target_os = "linux")]
+    let lc_ctype = 0;
+    #[cfg(not(target_os = "linux"))]
+    let lc_ctype = 2;
+    INIT.call_once(|| unsafe {
+        lib::setlocale(lc_ctype, c"".as_ptr());
+    });
+}
+
+fn invalid(message: impl Into<String>) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, message.into())
+}
+
+fn library_error(archive: *mut lib::Archive) -> io::Error {
+    let details = string_at(unsafe { lib::archive_error_string(archive) })
+        .unwrap_or_else(|| "Formato o dati non leggibili".to_owned());
+    let lower = details.to_ascii_lowercase();
+    if lower.contains("passphrase") || lower.contains("password") {
+        return io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "Password mancante o errata.",
+        );
+    }
+    invalid(details)
+}
+
+fn check(archive: *mut lib::Archive, code: i32) -> Result<()> {
+    if code < lib::OK {
+        return Err(library_error(archive));
+    }
+    Ok(())
+}
+
+fn string_at(address: *const std::ffi::c_char) -> Option<String> {
+    if address.is_null() {
+        return None;
+    }
+    Some(
+        unsafe { CStr::from_ptr(address) }
+            .to_string_lossy()
+            .into_owned(),
+    )
+}
+
+fn c_string(string: &str) -> Result<CString> {
+    CString::new(string).map_err(|_| invalid("Il testo contiene un carattere non valido."))
+}
+
+#[cfg(not(windows))]
+fn native_path(path: &Path) -> Result<CString> {
+    use std::os::unix::ffi::OsStrExt;
+    CString::new(path.as_os_str().as_bytes()).map_err(|_| invalid("Percorso non valido."))
+}
+
+#[cfg(windows)]
+fn native_path(path: &Path) -> Result<Vec<u16>> {
+    use std::os::windows::ffi::OsStrExt;
+    let mut name: Vec<_> = path.as_os_str().encode_wide().collect();
+    if name.contains(&0) {
+        return Err(invalid("Percorso non valido."));
+    }
+    name.push(0);
+    Ok(name)
+}
+
+struct Reader {
+    handle: NonNull<lib::Archive>,
+    index: usize,
+    raw_name: String,
+}
+
+impl Reader {
+    fn open(path: &Path, password: &str) -> Result<Self> {
+        init();
+        let handle = NonNull::new(unsafe { lib::archive_read_new() })
+            .ok_or_else(|| invalid("Impossibile inizializzare la lettura."))?;
+        let reader = Self {
+            handle,
+            index: 0,
+            raw_name: path
+                .file_stem()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned(),
+        };
+        let a = handle.as_ptr();
+        unsafe {
+            check(a, lib::archive_read_support_format_all(a))?;
+            check(a, lib::archive_read_support_format_raw(a))?;
+            check(a, lib::archive_read_support_filter_gzip(a))?;
+            check(a, lib::archive_read_support_filter_bzip2(a))?;
+            check(a, lib::archive_read_support_filter_lz4(a))?;
+            check(a, lib::archive_read_support_filter_lzma(a))?;
+            check(a, lib::archive_read_support_filter_xz(a))?;
+            check(a, lib::archive_read_support_filter_zstd(a))?;
+            check(a, lib::archive_read_support_filter_compress(a))?;
+            if !password.is_empty() {
+                check(
+                    a,
+                    lib::archive_read_add_passphrase(a, c_string(password)?.as_ptr()),
+                )?;
+            }
+            let name = native_path(path)?;
+            #[cfg(not(windows))]
+            let result = lib::archive_read_open_filename(a, name.as_ptr(), BLOCK);
+            #[cfg(windows)]
+            let result = lib::archive_read_open_filename_w(a, name.as_ptr(), BLOCK);
+            check(a, result)?;
+        }
+        Ok(reader)
+    }
+
+    fn next(&mut self) -> Result<Option<Item>> {
+        let a = self.handle.as_ptr();
+        let mut entry = ptr::null_mut();
+        let result = unsafe { lib::archive_read_next_header(a, &mut entry) };
+        if result == lib::EOF {
+            return Ok(None);
+        }
+        if result != lib::WARN || entry.is_null() {
+            check(a, result)?;
+        }
+        if entry.is_null() {
+            return Err(invalid("Voce dell'archivio non leggibile."));
+        }
+        let raw = self.code() == lib::FORMAT_RAW;
+        if raw && unsafe { lib::archive_filter_code(a, 0) } == 0 {
+            return Err(invalid(
+                "Il file selezionato non è un archivio riconosciuto.",
+            ));
+        }
+
+        let kind = match unsafe { lib::archive_entry_filetype(entry) } {
+            lib::MODE_FILE if unsafe { lib::archive_entry_hardlink(entry).is_null() } => Kind::File,
+            lib::MODE_DIR => Kind::Directory,
+            _ => Kind::Other,
+        };
+        let name = if raw {
+            self.raw_name.clone()
+        } else {
+            string_at(unsafe { lib::archive_entry_pathname_utf8(entry) })
+                .or_else(|| string_at(unsafe { lib::archive_entry_pathname(entry) }))
+                .ok_or_else(|| invalid("Nome della voce non leggibile."))?
+        };
+        let item = Item {
+            index: self.index,
+            name,
+            bytes: unsafe { lib::archive_entry_size(entry) }.max(0) as u64,
+            kind,
+            encrypted: unsafe { lib::archive_entry_is_encrypted(entry) } > 0,
+            modified: unsafe { lib::archive_entry_mtime(entry) },
+        };
+        self.index += 1;
+        Ok(Some(item))
+    }
+
+    fn code(&self) -> i32 {
+        unsafe { lib::archive_format(self.handle.as_ptr()) }
+    }
+
+    fn skip(&mut self) -> Result<()> {
+        let a = self.handle.as_ptr();
+        check(a, unsafe { lib::archive_read_data_skip(a) })
+    }
+
+    fn read_chunk(&mut self, buffer: &mut [u8]) -> Result<usize> {
+        let a = self.handle.as_ptr();
+        let bytes = unsafe { lib::archive_read_data(a, buffer.as_mut_ptr().cast(), buffer.len()) };
+        if bytes < 0 {
+            return Err(library_error(a));
+        }
+        Ok(bytes as usize)
+    }
+
+    fn read_to(&mut self, target: &mut impl Write) -> Result<()> {
+        let mut buffer = vec![0; BLOCK];
+        loop {
+            let bytes = self.read_chunk(&mut buffer)?;
+            if bytes == 0 {
+                return Ok(());
+            }
+            target.write_all(&buffer[..bytes])?;
+        }
+    }
+}
+
+impl Drop for Reader {
+    fn drop(&mut self) {
+        unsafe { lib::archive_read_free(self.handle.as_ptr()) };
+    }
+}
+
+struct WriteEntry(NonNull<lib::Entry>);
+
+impl Drop for WriteEntry {
+    fn drop(&mut self) {
+        unsafe { lib::archive_entry_free(self.0.as_ptr()) };
+    }
+}
+
+struct Writer(NonNull<lib::Archive>);
+
+impl Writer {
+    fn open(path: &Path, format: Format, level: u8, password: &str) -> Result<Self> {
+        init();
+        if format != Format::Zip && !password.is_empty() {
+            return Err(invalid(
+                "La creazione con password è disponibile per gli archivi ZIP.",
+            ));
+        }
+        let level = c_string(&level.to_string())?;
+        let writer = Self(
+            NonNull::new(unsafe { lib::archive_write_new() })
+                .ok_or_else(|| invalid("Impossibile inizializzare la scrittura."))?,
+        );
+        let a = writer.0.as_ptr();
+        let module = match format {
+            Format::Zip => c"zip",
+            Format::SevenZip => c"7zip",
+        };
+        unsafe {
+            let result = match format {
+                Format::Zip => lib::archive_write_set_format_zip(a),
+                Format::SevenZip => lib::archive_write_set_format_7zip(a),
+            };
+            check(a, result)?;
+            check(
+                a,
+                lib::archive_write_set_format_option(
+                    a,
+                    module.as_ptr(),
+                    c"compression-level".as_ptr(),
+                    level.as_ptr(),
+                ),
+            )?;
+            if !password.is_empty() {
+                check(
+                    a,
+                    lib::archive_write_set_passphrase(a, c_string(password)?.as_ptr()),
+                )?;
+                check(
+                    a,
+                    lib::archive_write_set_format_option(
+                        a,
+                        module.as_ptr(),
+                        c"encryption".as_ptr(),
+                        c"aes256".as_ptr(),
+                    ),
+                )?;
+            }
+            let name = native_path(path)?;
+            #[cfg(not(windows))]
+            let result = lib::archive_write_open_filename(a, name.as_ptr());
+            #[cfg(windows)]
+            let result = lib::archive_write_open_filename_w(a, name.as_ptr());
+            check(a, result)?;
+        }
+        Ok(writer)
+    }
+
+    fn header(&mut self, name: &str, kind: Kind, size: u64, modified: i64) -> Result<()> {
+        let entry = WriteEntry(
+            NonNull::new(unsafe { lib::archive_entry_new() })
+                .ok_or_else(|| invalid("Impossibile preparare una voce."))?,
+        );
+        let raw = entry.0.as_ptr();
+        let a = self.0.as_ptr();
+        let name = c_string(name)?;
+        let size = i64::try_from(size).map_err(|_| invalid("File troppo grande."))?;
+        let directory = kind == Kind::Directory;
+        unsafe {
+            lib::archive_entry_set_pathname_utf8(raw, name.as_ptr());
+            lib::archive_entry_set_filetype(
+                raw,
+                if directory {
+                    lib::MODE_DIR
+                } else {
+                    lib::MODE_FILE
+                }
+                .into(),
+            );
+            lib::archive_entry_set_perm(raw, if directory { 0o755 } else { 0o644 });
+            lib::archive_entry_set_size(raw, if directory { 0 } else { size });
+            lib::archive_entry_set_mtime(raw, modified, 0);
+            check(a, lib::archive_write_header(a, raw))
+        }
+    }
+
+    fn entry_done(&mut self) -> Result<()> {
+        let a = self.0.as_ptr();
+        check(a, unsafe { lib::archive_write_finish_entry(a) })
+    }
+
+    fn finish(self) -> Result<()> {
+        let a = self.0.as_ptr();
+        check(a, unsafe { lib::archive_write_close(a) })
+    }
+}
+
+impl Drop for Writer {
+    fn drop(&mut self) {
+        unsafe { lib::archive_write_free(self.0.as_ptr()) };
+    }
+}
+
+impl Write for Writer {
+    fn write(&mut self, bytes: &[u8]) -> Result<usize> {
+        let a = self.0.as_ptr();
+        let written = unsafe { lib::archive_write_data(a, bytes.as_ptr().cast(), bytes.len()) };
+        if written < 0 {
+            return Err(library_error(a));
+        }
+        Ok(written as usize)
+    }
+
+    fn flush(&mut self) -> Result<()> {
+        Ok(())
+    }
+}
+
+struct Staging(PathBuf);
+
+impl Staging {
+    fn new(parent: &Path) -> Result<(Self, File)> {
+        static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+        loop {
+            let number = SEQUENCE.fetch_add(1, Ordering::Relaxed);
+            let name = parent.join(format!(".proziphl-{}-{number}.tmp", std::process::id()));
+            match OpenOptions::new().write(true).create_new(true).open(&name) {
+                Ok(file) => return Ok((Self(name), file)),
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) => return Err(error),
+            }
+        }
+    }
+
+    fn commit(&self, destination: &Path, replace: bool) -> Result<()> {
+        if replace {
+            fs::rename(&self.0, destination)
+        } else {
+            fs::hard_link(&self.0, destination)
+        }
+    }
+}
+
+impl Drop for Staging {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
+pub fn list(path: &Path, password: &str) -> Result<Listing> {
+    let mut reader = Reader::open(path, password)?;
+    let mut items = Vec::new();
+    while let Some(item) = reader.next()? {
+        if item.name != "." && item.name != "./" {
+            items.push(item);
+        }
+        reader.skip()?;
+    }
+    let code = reader.code();
+    let format = match Format::from_code(code) {
+        Some(known) => known.label().to_owned(),
+        None if code == lib::FORMAT_RAW => "Flusso compresso".to_owned(),
+        None => string_at(unsafe { lib::archive_format_name(reader.handle.as_ptr()) })
+            .unwrap_or_else(|| "Archivio".to_owned()),
+    };
+    Ok(Listing {
+        encrypted: items.iter().any(|entry| entry.encrypted),
+        items,
+        writable: Format::from_code(code),
+        format,
+    })
+}
+
+pub fn verify(path: &Path, password: &str) -> Result<usize> {
+    let mut reader = Reader::open(path, password)?;
+    let mut count = 0;
+    while let Some(item) = reader.next()? {
+        if item.kind == Kind::File {
+            reader.read_to(&mut io::sink())?;
+            count += 1;
+        }
+    }
+    Ok(count)
+}
+
+pub fn preview(path: &Path, password: &str, index: usize) -> Result<String> {
+    const LIMIT: usize = 256 * 1024;
+    let mut reader = Reader::open(path, password)?;
+    while let Some(item) = reader.next()? {
+        if item.index != index {
+            reader.skip()?;
+            continue;
+        }
+        if item.kind != Kind::File {
+            break;
+        }
+        let mut buffer = vec![0; BLOCK];
+        let mut sample = Vec::new();
+        loop {
+            let remaining = (LIMIT + 1 - sample.len()).min(buffer.len());
+            if remaining == 0 {
+                break;
+            }
+            let bytes = reader.read_chunk(&mut buffer[..remaining])?;
+            if bytes == 0 {
+                break;
+            }
+            sample.extend_from_slice(&buffer[..bytes]);
+        }
+        let truncated = sample.len() > LIMIT;
+        sample.truncate(LIMIT);
+        if truncated {
+            // The preview limit can cut through a multi-byte UTF-8 character.
+            if let Err(error) = std::str::from_utf8(&sample) {
+                if error.error_len().is_none() {
+                    sample.truncate(error.valid_up_to());
+                }
+            }
+        }
+        let text = std::str::from_utf8(&sample)
+            .map_err(|_| invalid("L'anteprima è disponibile per i documenti di testo UTF-8."))?;
+        if text
+            .chars()
+            .any(|character| character.is_control() && !matches!(character, '\t' | '\r' | '\n'))
+        {
+            return Err(invalid(
+                "L'anteprima è disponibile per i documenti di testo.",
+            ));
+        }
+        let mut text = text.trim_start_matches('\u{feff}').to_owned();
+        if truncated {
+            text.push_str("\n\n… anteprima parziale");
+        }
+        return Ok(text);
+    }
+    Err(invalid("File non trovato nell'archivio."))
+}
+
+fn safe_relative(name: &str) -> Option<PathBuf> {
+    let mut path = PathBuf::new();
+    if name.starts_with(['/', '\\']) {
+        return None;
+    }
+    for part in name.split(['/', '\\']) {
+        if part.is_empty() || part == "." {
+            continue;
+        }
+        let stem = part
+            .split('.')
+            .next()
+            .unwrap_or("")
+            .trim_end()
+            .to_ascii_uppercase();
+        let reserved = matches!(stem.as_str(), "CON" | "NUL" | "PRN" | "AUX")
+            || (["COM", "LPT"].iter().any(|prefix| stem.starts_with(prefix))
+                && stem[3..].chars().count() == 1
+                && stem[3..]
+                    .chars()
+                    .all(|c| matches!(c, '1'..='9' | '¹' | '²' | '³')));
+        if reserved
+            || part.ends_with(['.', ' '])
+            || part
+                .chars()
+                .any(|c| c.is_control() || "<>:\"|?*".contains(c))
+        {
+            return None;
+        }
+        path.push(part);
+    }
+    (!path.as_os_str().is_empty()).then_some(path)
+}
+
+fn ensure_directory(path: &Path) -> Result<()> {
+    match fs::create_dir(path) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
+            if fs::symlink_metadata(path)?.is_dir() {
+                Ok(())
+            } else {
+                Err(invalid(format!(
+                    "Destinazione non utilizzabile: {}",
+                    path.display()
+                )))
+            }
+        }
+        Err(error) => Err(error),
+    }
+}
+
+fn output_path(root: &Path, relative: &Path, directory: bool) -> Result<PathBuf> {
+    let mut path = root.to_path_buf();
+    let mut parts = relative.components().peekable();
+    while let Some(part) = parts.next() {
+        path.push(part.as_os_str());
+        if directory || parts.peek().is_some() {
+            ensure_directory(&path)?;
+        }
+    }
+    Ok(path)
+}
+
+pub fn extract(
+    path: &Path,
+    password: &str,
+    selection: Option<&BTreeSet<usize>>,
+    options: &ExtractOptions,
+) -> Result<Extraction> {
+    let mut reader = Reader::open(path, password)?;
+    let source = fs::canonicalize(path)?;
+    let mut root = fs::canonicalize(&options.destination)?;
+    if options.subfolder {
+        let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+        let folder = safe_relative(&stem).filter(|p| p.components().count() == 1);
+        root.push(folder.unwrap_or_else(|| PathBuf::from("Archivio estratto")));
+        ensure_directory(&root)?;
+    }
+    let mut summary = Extraction::default();
+    while let Some(item) = reader.next()? {
+        if selection.is_some_and(|items| !items.contains(&item.index)) {
+            reader.skip()?;
+            continue;
+        }
+        if matches!(item.name.as_str(), "." | "./") {
+            reader.skip()?;
+            continue;
+        }
+        let Some(mut relative) = safe_relative(&item.name) else {
+            summary.skipped += 1;
+            reader.skip()?;
+            continue;
+        };
+        if item.kind == Kind::Other || (item.kind == Kind::Directory && !options.keep_folders) {
+            summary.skipped += usize::from(item.kind == Kind::Other);
+            reader.skip()?;
+            continue;
+        }
+        if !options.keep_folders {
+            relative = PathBuf::from(relative.file_name().unwrap_or_default());
+        }
+        let directory = item.kind == Kind::Directory;
+        let output = output_path(&root, &relative, directory)?;
+        if directory {
+            reader.skip()?;
+            continue;
+        }
+        match fs::symlink_metadata(&output) {
+            Ok(meta)
+                if options.conflict == Conflict::Skip
+                    || !meta.is_file()
+                    || fs::canonicalize(&output).is_ok_and(|candidate| candidate == source) =>
+            {
+                summary.skipped += 1;
+                reader.skip()?;
+                continue;
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error),
+        }
+        let parent = output
+            .parent()
+            .ok_or_else(|| invalid("Destinazione non valida."))?;
+        let (staging, mut file) = Staging::new(parent)?;
+        reader.read_to(&mut file)?;
+        file.flush()?;
+        drop(file);
+        match staging.commit(&output, options.conflict == Conflict::Replace) {
+            Ok(()) => summary.written += 1,
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => summary.skipped += 1,
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(summary)
+}
+
+struct Input {
+    path: PathBuf,
+    name: String,
+    kind: Kind,
+    bytes: u64,
+    modified: i64,
+}
+
+fn collect(path: PathBuf, name: String, items: &mut Vec<Input>) -> Result<()> {
+    let metadata = fs::symlink_metadata(&path)?;
+    let kind = if metadata.is_file() {
+        Kind::File
+    } else if metadata.is_dir() {
+        Kind::Directory
+    } else {
+        return Err(invalid(format!(
+            "Il percorso contiene un collegamento o file speciale: {}",
+            path.display()
+        )));
+    };
+    let modified = metadata
+        .modified()
+        .ok()
+        .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |time| time.as_secs() as i64);
+
+    items.push(Input {
+        path: path.clone(),
+        name: name.clone(),
+        kind,
+        bytes: metadata.len(),
+        modified,
+    });
+    if kind == Kind::Directory {
+        let mut children = fs::read_dir(path)?.collect::<Result<Vec<_>>>()?;
+        children.sort_unstable_by_key(|child| child.file_name());
+        for child in children {
+            let child_name = child.file_name();
+            let child_name = child_name
+                .to_str()
+                .ok_or_else(|| invalid("Nome di file non rappresentabile in UTF-8."))?;
+            collect(child.path(), format!("{name}/{child_name}"), items)?;
+        }
+    }
+    Ok(())
+}
+
+fn collect_all(paths: &[PathBuf]) -> Result<Vec<Input>> {
+    let mut items = Vec::new();
+    for path in paths {
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| invalid("Il percorso selezionato non ha un nome utilizzabile."))?;
+        collect(path.clone(), name.to_owned(), &mut items)?;
+    }
+    let mut names = BTreeSet::new();
+    for input in &items {
+        if safe_relative(&input.name).is_none() || input.name.contains('\\') {
+            return Err(invalid(format!(
+                "Nome non valido per un archivio: {}",
+                input.name
+            )));
+        }
+        if !names.insert(&input.name) {
+            return Err(invalid(format!(
+                "Due elementi hanno lo stesso nome: {}",
+                input.name
+            )));
+        }
+    }
+    Ok(items)
+}
+
+fn add_inputs(writer: &mut Writer, items: &[Input]) -> Result<()> {
+    for input in items {
+        writer.header(&input.name, input.kind, input.bytes, input.modified)?;
+        if input.kind == Kind::File {
+            let written = io::copy(&mut File::open(&input.path)?, writer)?;
+            if written != input.bytes {
+                return Err(invalid(format!(
+                    "Il file è cambiato durante la compressione: {}",
+                    input.name
+                )));
+            }
+        }
+        writer.entry_done()?;
+    }
+    Ok(())
+}
+
+fn make_staging(destination: &Path) -> Result<Staging> {
+    let parent = destination
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let (staging, file) = Staging::new(parent)?;
+    drop(file);
+    Ok(staging)
+}
+
+pub fn create(
+    sources: &[PathBuf],
+    destination: &Path,
+    format: Format,
+    level: u8,
+    password: &str,
+) -> Result<()> {
+    if sources.is_empty() {
+        return Err(invalid("Aggiungi almeno un file o una cartella."));
+    }
+    let inputs = collect_all(sources)?;
+    let staging = make_staging(destination)?;
+    let mut writer = Writer::open(&staging.0, format, level, password)?;
+    add_inputs(&mut writer, &inputs)?;
+    writer.finish()?;
+    staging.commit(destination, false).map_err(|error| {
+        if error.kind() == io::ErrorKind::AlreadyExists {
+            invalid("Esiste già un file con questo nome. Scegli un altro nome.")
+        } else {
+            error
+        }
+    })
+}
+
+pub fn edit(
+    path: &Path,
+    format: Format,
+    encrypted: bool,
+    password: &str,
+    add: &[PathBuf],
+    remove: &BTreeSet<usize>,
+) -> Result<()> {
+    if encrypted && password.is_empty() {
+        return Err(io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "Inserisci la password dell'archivio.",
+        ));
+    }
+    let inputs = collect_all(add)?;
+    let canonical = fs::canonicalize(path)?;
+    if inputs
+        .iter()
+        .any(|input| fs::canonicalize(&input.path).is_ok_and(|candidate| candidate == canonical))
+    {
+        return Err(invalid("Un archivio non può contenere se stesso."));
+    }
+    if !fs::symlink_metadata(path)?.is_file() {
+        return Err(invalid(
+            "Per modificare l'archivio, apri il file di destinazione direttamente.",
+        ));
+    }
+    let staging = make_staging(path)?;
+    let mut reader = Reader::open(path, password)?;
+    let mut writer = Writer::open(
+        &staging.0,
+        format,
+        DEFAULT_LEVEL,
+        if encrypted { password } else { "" },
+    )?;
+    let new_names: BTreeSet<_> = inputs.iter().map(|input| input.name.as_str()).collect();
+    while let Some(item) = reader.next()? {
+        if remove.contains(&item.index) || matches!(item.name.as_str(), "." | "./") {
+            reader.skip()?;
+            continue;
+        }
+        let name = item.name.trim_end_matches('/').trim_start_matches("./");
+        if new_names.contains(name) {
+            return Err(invalid(format!(
+                "L'archivio contiene già una voce con questo nome: {name}."
+            )));
+        }
+        if item.kind == Kind::Other || safe_relative(name).is_none() {
+            return Err(invalid(
+                "L'archivio contiene voci speciali o percorsi non modificabili.",
+            ));
+        }
+        writer.header(name, item.kind, item.bytes, item.modified)?;
+        if item.kind == Kind::File {
+            reader.read_to(&mut writer)?;
+        }
+        writer.entry_done()?;
+    }
+    drop(reader);
+    add_inputs(&mut writer, &inputs)?;
+    writer.finish()?;
+    staging.commit(path, true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn archive_paths_stay_inside_destination() {
+        for name in [
+            "../outside",
+            "a/../../outside",
+            "/absolute",
+            "C:\\absolute",
+            "\\\\server\\path",
+            "C:relative",
+            "file:stream",
+            "folder/CON.txt",
+            "a/.. /other",
+            "LPT¹.txt",
+        ] {
+            assert!(safe_relative(name).is_none(), "{name}");
+        }
+        assert_eq!(
+            safe_relative("./folder/è.txt"),
+            Some(PathBuf::from("folder/è.txt"))
+        );
+    }
+
+    #[test]
+    fn round_trip_edit_and_extract_locally() {
+        let scratch = std::env::temp_dir().join(format!("proziphl-test-{}", std::process::id()));
+        fs::create_dir(&scratch).unwrap();
+        struct Clean(PathBuf);
+        impl Drop for Clean {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+        let _scratch = Clean(scratch.clone());
+        let input = scratch.join("cartella");
+        fs::create_dir(&input).unwrap();
+        fs::write(input.join("è.txt"), "Prova di compressione").unwrap();
+        fs::create_dir(input.join("vuota")).unwrap();
+        let other = scratch.join("altro.txt");
+        fs::write(&other, "Secondo file").unwrap();
+        let uncompressed = scratch.join("esportati");
+        fs::create_dir(&uncompressed).unwrap();
+
+        for (format, password) in [(Format::Zip, "prova123"), (Format::SevenZip, "")] {
+            let path = scratch.join(format!("prova.{}", format.extension()));
+            create(std::slice::from_ref(&input), &path, format, 5, password).unwrap();
+            let listing = list(&path, "").unwrap();
+            assert!(listing.writable == Some(format));
+            let file = listing
+                .items
+                .iter()
+                .find(|item| item.name == "cartella/è.txt")
+                .unwrap();
+            assert_eq!(file.encrypted, !password.is_empty());
+            if !password.is_empty() {
+                assert!(verify(&path, "errata").is_err());
+            }
+            assert_eq!(
+                preview(&path, password, file.index).unwrap(),
+                "Prova di compressione"
+            );
+            assert_eq!(verify(&path, password).unwrap(), 1);
+            edit(
+                &path,
+                format,
+                listing.encrypted,
+                password,
+                std::slice::from_ref(&other),
+                &BTreeSet::new(),
+            )
+            .unwrap();
+            let options = ExtractOptions {
+                destination: uncompressed.clone(),
+                subfolder: false,
+                keep_folders: true,
+                conflict: Conflict::Replace,
+            };
+            assert_eq!(extract(&path, password, None, &options).unwrap().written, 2);
+            assert_eq!(
+                fs::read_to_string(uncompressed.join("cartella/è.txt")).unwrap(),
+                "Prova di compressione"
+            );
+            assert!(uncompressed.join("cartella/vuota").is_dir());
+            assert_eq!(
+                fs::read_to_string(uncompressed.join("altro.txt")).unwrap(),
+                "Secondo file"
+            );
+            let index = list(&path, password)
+                .unwrap()
+                .items
+                .into_iter()
+                .find(|item| item.name == "altro.txt")
+                .unwrap()
+                .index;
+            edit(
+                &path,
+                format,
+                listing.encrypted,
+                password,
+                &[],
+                &[index].into(),
+            )
+            .unwrap();
+            assert_eq!(verify(&path, password).unwrap(), 1);
+        }
+    }
+}
