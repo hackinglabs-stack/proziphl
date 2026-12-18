@@ -8,12 +8,30 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The Windows build script stopped with "missing XmlLite.dll": current MSYS2
+  libarchive imports this Windows system DLL, which is now recognised as part
+  of Windows instead of being looked for among the bundled DLLs.
+
 - 7Z archives created in a non-UTF-8 environment (for example `LANG=C`) lost
   the names of entries containing non-ASCII characters, and 7Z archives with
   such names could not be opened in that environment. ProZipHL now selects a
   UTF-8 character locale at start-up on Unix.
 
 ### Added
+
+- Windows 11 x64 packages: a per-user NSIS installer (Italian and English,
+  licence page, optional desktop shortcut, Windows 10+ and x64 checks, refuses
+  to overwrite a running ProZipHL, complete uninstall entry) and a portable
+  ZIP, both built by `packaging/build-windows.sh`.
+- `ProZipHL.exe` now carries the program icon, version information and an
+  application manifest (Windows 10/11, per-monitor DPI awareness, user rights
+  only); the window and taskbar show the ProZipHL icon on every platform.
+- CI job on `windows-latest`: Clippy and tests for `x86_64-pc-windows-gnu`,
+  installer and portable ZIP built, silent install, one start of the installed
+  program with a screenshot, silent uninstall and clean-up checks; the
+  packages are uploaded as the `proziphl-windows` artifact.
+- Windows installation guide in English and Italian (`docs/install-windows.md`,
+  `docs/install-windows.it.md`).
 
 - Regression and safety tests: non-ASCII names in 7Z, path traversal entries
   (`../`, nested `..`, backslashes), *Skip* never overwriting existing files,

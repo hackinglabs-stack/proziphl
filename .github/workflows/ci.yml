@@ -105,3 +105,115 @@ jobs:
           name: proziphl-deb
           path: dist/*.deb
           if-no-files-found: error
+
+  windows:
+    name: Windows (tests, installer, portable ZIP)
+    # windows-latest is Windows Server, not Windows 10/11: this job proves the
+    # build, the tests and the installer mechanics, not real desktop machines.
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    env:
+      CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER: x86_64-w64-mingw32-gcc
+      MINGW_OBJDUMP: objdump
+      MINGW_WINDRES: windres
+      MAKENSIS: makensis
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        id: msys2
+        with:
+          msystem: MINGW64
+          update: false
+          path-type: inherit
+          install: >-
+            mingw-w64-x86_64-gcc
+            mingw-w64-x86_64-binutils
+            mingw-w64-x86_64-libarchive
+            mingw-w64-x86_64-nsis
+            mingw-w64-x86_64-python
+            mingw-w64-x86_64-mesa
+      - name: Install Rust toolchain (GNU)
+        run: |
+          rustup toolchain install stable-x86_64-pc-windows-gnu --profile minimal --component clippy
+          rustup default stable-x86_64-pc-windows-gnu
+      - uses: Swatinem/rust-cache@v2
+      - name: Clippy
+        run: |
+          RUSTFLAGS="-L native=$(cygpath -m "$MINGW_PREFIX/lib")" \
+            cargo clippy --all-targets --locked --target x86_64-pc-windows-gnu -- -D warnings
+      - name: Tests
+        run: |
+          RUSTFLAGS="-L native=$(cygpath -m "$MINGW_PREFIX/lib")" \
+            cargo test --locked --target x86_64-pc-windows-gnu
+      - name: Build installer and portable ZIP
+        run: packaging/build-windows.sh
+      - name: Silent install, start, uninstall
+        shell: pwsh
+        env:
+          MSYS2_ROOT: ${{ steps.msys2.outputs.msys2-location }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = (Get-ChildItem dist\ProZipHL-*-Setup-Windows11-x64.exe).FullName
+          $dir = Join-Path $env:RUNNER_TEMP 'ProZipHL-installed'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ProZipHL'
+          $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'ProZipHL.lnk'
+
+          $run = Start-Process $setup -ArgumentList '/S', "/D=$dir" -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "Installer exit code $($run.ExitCode)" }
+          foreach ($path in "$dir\ProZipHL.exe", "$dir\libarchive-*.dll", "$dir\Rimuovi-ProZipHL.exe",
+                            "$dir\Licenze\ProZipHL-LICENSE.txt", "$dir\Licenze\Rust\README.txt", $menu) {
+            if (-not (Test-Path $path)) { throw "Missing after install: $path" }
+          }
+          # Windows system DLLs must come from Windows, never from the package.
+          foreach ($dll in 'opengl32.dll', 'libgallium_wgl.dll', 'kernel32.dll') {
+            if (Test-Path "$dir\$dll") { throw "System or test-only DLL bundled: $dll" }
+          }
+          $entry = Get-ItemProperty $key
+          if ($entry.InstallLocation -ne $dir) { throw "Wrong InstallLocation: $($entry.InstallLocation)" }
+          Write-Output "Installed $($entry.DisplayName) $($entry.DisplayVersion) in $dir"
+
+          # Start the installed program and draw one frame. The runner has no
+          # GPU, so a copy of the installation uses Mesa's software OpenGL.
+          $gui = Join-Path $env:RUNNER_TEMP 'ProZipHL-gui'
+          Copy-Item $dir $gui -Recurse
+          $mingw = Join-Path $env:MSYS2_ROOT 'mingw64\bin'
+          Copy-Item "$mingw\opengl32.dll", "$mingw\libgallium_wgl.dll" $gui
+          $env:PATH = "$mingw;$env:PATH"
+          $env:GALLIUM_DRIVER = 'llvmpipe'
+          $shot = Join-Path $env:RUNNER_TEMP 'proziphl-windows.png'
+          $app = Start-Process "$gui\ProZipHL.exe" -ArgumentList '--screenshot', $shot -PassThru
+          if (-not $app.WaitForExit(120000)) { $app.Kill(); throw 'ProZipHL did not finish drawing in 120 s' }
+          if ($app.ExitCode -ne 0) { throw "ProZipHL exit code $($app.ExitCode)" }
+          if ((Get-Item $shot).Length -lt 1000) { throw 'Screenshot is empty' }
+          Copy-Item $shot dist\
+
+          $run = Start-Process "$dir\Rimuovi-ProZipHL.exe" -ArgumentList '/S' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw "Uninstaller exit code $($run.ExitCode)" }
+          # The uninstaller restarts itself from a temporary copy: wait for it.
+          for ($i = 0; $i -lt 60 -and (Test-Path $dir); $i++) { Start-Sleep -Seconds 1 }
+          foreach ($path in $dir, $menu, $key) {
+            if (Test-Path $path) { throw "Left behind after uninstall: $path" }
+          }
+          Write-Output 'Uninstalled cleanly'
+      - name: Check the portable ZIP
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = (Get-ChildItem dist\ProZipHL-*-Portable-Windows-x64.zip).FullName
+          $out = Join-Path $env:RUNNER_TEMP 'portable'
+          Expand-Archive $zip $out
+          foreach ($path in 'ProZipHL.exe', 'libarchive-*.dll', 'Licenze\ProZipHL-LICENSE.txt') {
+            if (-not (Test-Path (Join-Path $out "ProZipHL\$path"))) { throw "Missing in ZIP: $path" }
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proziphl-windows
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/*.png
+          if-no-files-found: error

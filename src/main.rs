@@ -68,6 +68,20 @@ impl ScreenCapture {
     }
 }
 
+/// Window and taskbar icon, rendered from `packaging/proziphl.svg`.
+const WINDOW_ICON: &[u8] = include_bytes!("../packaging/proziphl-256.png");
+
+fn window_icon() -> Result<egui::IconData, image::ImageError> {
+    let icon =
+        image::load_from_memory_with_format(WINDOW_ICON, image::ImageFormat::Png)?.into_rgba8();
+    let (width, height) = icon.dimensions();
+    Ok(egui::IconData {
+        rgba: icon.into_raw(),
+        width,
+        height,
+    })
+}
+
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     archive::init();
     let mut args = std::env::args_os().skip(1);
@@ -95,7 +109,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_app_id("proziphl")
         .with_inner_size([1120.0, 735.0])
         .with_min_inner_size([770.0, 560.0])
-        .with_drag_and_drop(true);
+        .with_drag_and_drop(true)
+        .with_icon(window_icon()?);
     if capturing {
         viewport = viewport.with_active(false);
         #[cfg(windows)]
@@ -134,4 +149,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .ok_or("La finestra è stata chiusa prima della cattura.")??;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn window_icon_is_a_square_rgba_image() {
+        let icon = super::window_icon().expect("embedded icon decodes");
+        assert_eq!((icon.width, icon.height), (256, 256));
+        assert_eq!(icon.rgba.len(), 256 * 256 * 4);
+        let (pixels, rest) = icon.rgba.as_chunks::<4>();
+        assert!(rest.is_empty());
+        assert!(pixels.iter().any(|pixel| pixel[3] == 255));
+    }
 }

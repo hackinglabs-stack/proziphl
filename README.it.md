@@ -55,7 +55,7 @@ Archivi multivolume e autoestraenti non sono ancora supportati.
 | --- | --- |
 | Linux x86_64 (famiglia Debian/Ubuntu) | Compilazione e test unitari superati nella CI (`ubuntu-latest`); il pacchetto `.deb` viene generato dalla CI. Interfaccia non ancora verificata su macchine reali per ogni distribuzione. |
 | Fedora, Arch Linux, altre distribuzioni | Non ancora verificate. La compilazione dai sorgenti dovrebbe funzionare con libarchive installata. |
-| Windows 10/11 x64 | Esiste uno script per l'installer NSIS (`packaging/build-windows.sh`), ma la build Windows **non è ancora verificata né nella CI né su macchine reali**. |
+| Windows 10/11 x64 | Compilazione e test nella CI su `windows-latest` (Windows Server): test, installer NSIS, ZIP portable, installazione silenziosa, un avvio del programma e disinstallazione. **Non ancora verificato su macchine reali con Windows 10 o 11.** Vedi [docs/install-windows.it.md](docs/install-windows.it.md). |
 | macOS, Windows ARM64 | Non ancora supportati. |
 
 Gli eseguibili **non sono firmati digitalmente**.
@@ -68,6 +68,13 @@ installalo:
 ```bash
 sudo apt install ./proziphl_1.0.0_amd64.deb
 ```
+
+## Installazione (Windows 11)
+
+Vedi la [guida all'installazione su Windows](docs/install-windows.it.md):
+installer (`ProZipHL-<versione>-Setup-Windows11-x64.exe`, per il solo utente,
+senza diritti di amministratore) oppure ZIP portable. Nessuno dei due è ancora
+firmato: è normale un avviso di SmartScreen.
 
 ## Compilare dai sorgenti
 
@@ -88,8 +95,9 @@ Per creare il pacchetto `.deb` (scritto in `dist/`):
 packaging/build-deb.sh
 ```
 
-Per Windows c'è `packaging/build-windows.sh` (richiede MinGW-w64, libarchive
-per MinGW e NSIS).
+Per Windows, `packaging/build-windows.sh` crea l'installer e lo ZIP portable
+(MSYS2 o MinGW-w64, libarchive per MinGW, NSIS); vedi
+[docs/install-windows.it.md](docs/install-windows.it.md#compilare-i-pacchetti-windows).
 
 ## Contribuire
 

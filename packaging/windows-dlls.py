@@ -17,7 +17,7 @@ system = set("""
     imm32 iphlpapi kernel32 kernelbase mpr msvcrt ncrypt ntdll ole32 oleacc
     oleaut32 opengl32 powrprof propsys psapi rpcrt4 secur32 setupapi shell32
     shlwapi ucrtbase user32 userenv usp10 uxtheme version winhttp winmm winspool
-    wintrust ws2_32 wtsapi32
+    wintrust ws2_32 wtsapi32 xmllite
 """.split())
 
 while pending:
@@ -27,10 +27,12 @@ while pending:
         key = dependency.lower()
         if key in bundled:
             continue
+        # Windows DLLs are never bundled, even when the MinGW directory has a
+        # replacement (MSYS2 Mesa ships a software opengl32.dll, for example).
+        if key.removesuffix(".dll") in system or key.startswith(("api-ms-win-", "ext-ms-win-")):
+            continue
         dll = available.get(key)
         if dll is None:
-            if key.removesuffix(".dll") in system or key.startswith(("api-ms-win-", "ext-ms-win-")):
-                continue
             raise SystemExit(f"{binary.name}: missing {dependency} in {directory}")
         bundled[key] = dll.name
         destination = stage / dll.name
@@ -42,7 +44,7 @@ if not any(name.startswith("libarchive-") for name in bundled):
 
 with Path(install).open("w", encoding="utf-8") as add, Path(remove).open("w", encoding="utf-8") as delete:
     for name in sorted(bundled.values()):
-        print(f'  File "${{PAYLOAD}}/{name}"', file=add)
+        print(f'  File "${{PAYLOAD}}\\{name}"', file=add)
         print(f'  Delete "$INSTDIR\\{name}"', file=delete)
     licenses = stage / "Licenze"
     for path in sorted(licenses.rglob("*"), reverse=True):
