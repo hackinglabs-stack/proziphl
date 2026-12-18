@@ -12,17 +12,20 @@ cross-platform support and safety.
 - Extraction safety: path traversal, absolute paths, Windows reserved names,
   symbolic links in the destination, *Skip* as default (tested on Linux).
 - CI on Linux with formatting, Clippy, tests, `cargo deny`, `.deb` build.
+- Windows build in CI (`windows-latest`, MSYS2/MinGW libarchive): Clippy,
+  tests, NSIS installer and portable ZIP as artifacts, silent install, one
+  start of the program, uninstall. Installer with icon, Italian/English,
+  optional desktop shortcut and complete uninstall entry.
 
 ## Next (1.0.x)
 
-1. **Windows build in CI** (`windows-latest`, MSYS2/MinGW libarchive) running
-   the test suite, producing the NSIS installer and a portable ZIP as CI
-   artifacts. Then verification on real Windows 10 and 11 machines.
-2. **Windows installer improvements**: icon, optional desktop shortcut,
-   optional file associations, Explorer context menu (compress / extract),
-   English installer language, clean uninstall. NSIS is kept because it is
-   already in place, supports per-user installs without admin rights and can
-   be built on Linux and Windows.
+1. **Windows on real machines**: verify the installer and the portable ZIP on
+   real Windows 10 and Windows 11 x64 machines (install, open/create/extract,
+   update, uninstall) and record the results. The CI part is done (see above).
+2. **Windows installer, next steps**: optional file associations and an
+   Explorer context menu (compress / extract), each with a clean uninstall.
+   NSIS is kept because it is already in place, supports per-user installs
+   without admin rights and can be built on Linux and Windows.
 3. **Decompression-bomb limits**: configurable caps on total extracted size and
    entry count, with tests.
 4. **Format tests** for TAR, TAR.GZ/XZ/ZST, single-stream GZ/XZ/BZ2, ISO and

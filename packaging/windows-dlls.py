@@ -17,7 +17,7 @@ system = set("""
     imm32 iphlpapi kernel32 kernelbase mpr msvcrt ncrypt ntdll ole32 oleacc
     oleaut32 opengl32 powrprof propsys psapi rpcrt4 secur32 setupapi shell32
     shlwapi ucrtbase user32 userenv usp10 uxtheme version winhttp winmm winspool
-    wintrust ws2_32 wtsapi32
+    wintrust ws2_32 wtsapi32 xmllite
 """.split())
 
 while pending:

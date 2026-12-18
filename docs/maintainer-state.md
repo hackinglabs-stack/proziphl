@@ -11,11 +11,29 @@ run, updated with each run's pull request). Newest entries first in each list.
 - MSRV: 1.89 (verified locally with `cargo +1.89 check --locked`; 1.88 fails
   because `uuid` 1.29 needs 1.89).
 - CI: `.github/workflows/ci.yml` (Linux tests, MSRV, cargo-deny, .deb build +
-  install/remove). No Windows CI yet.
+  install/remove), and a `windows-latest` job (MSYS2 MINGW64, GNU toolchain:
+  Clippy, tests, NSIS installer + portable ZIP, silent install/start/uninstall).
+  Windows not yet verified on real Windows 10/11 machines.
 - Branch protection on `main`: none (reported to the owner).
 - Open PRs from others: none. Open issues from others: none.
 
 ## Run log
+
+### 2026-12-18 — run 2 (Windows 11 packages)
+
+- Windows packaging: fixed `windows-dlls.py` (current MSYS2 libarchive imports
+  the system `XmlLite.dll`, which stopped the build); exe resources (icon,
+  version info, manifest) linked by `build-windows.sh` without a `build.rs`;
+  installer gained Italian/English, licence page, optional desktop shortcut,
+  Windows 10+/x64 checks, running-program check, full uninstall entry;
+  portable ZIP added; window icon set from `packaging/proziphl-256.png`.
+- `packaging/proziphl.ico` and `packaging/proziphl-256.png` were rendered from
+  `packaging/proziphl.svg` (Chromium, sizes 16-256) and are committed as files.
+- Local verification (Linux container): fmt, clippy (Linux and
+  `x86_64-pc-windows-gnu`), tests (Linux, also `LC_ALL=C`), installer and
+  portable ZIP cross-built with MSYS2 libarchive 3.8.11 and NSIS 3.09 with
+  warnings as errors; exe resources inspected. Wine does not run in the
+  container, so no Windows binary was executed locally.
 
 ### 2026-12-18 — run 1 (first run)
 
@@ -56,8 +74,8 @@ run, updated with each run's pull request). Newest entries first in each list.
 ## Next steps
 
 1. Check CI result of the run-1 PR on `main`.
-2. Windows CI job (windows-latest + MSYS2 libarchive): tests, NSIS installer
-   and portable ZIP as artifacts.
+2. Windows: check the first `windows-latest` CI runs; ask testers to verify
+   on real Windows 10/11; then publish the Windows files with a release.
 3. Decompression-bomb limits (total size / entry count) with tests.
 4. UCS Labs / ArtCraft analysis in `docs/ucs-labs-artcraft.md`.
 5. Keep >= 4 open, unassigned "good first issue" issues.

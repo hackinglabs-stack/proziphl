@@ -55,7 +55,7 @@ Multi-volume archives and self-extracting archives are not supported yet.
 | --- | --- |
 | Linux x86_64 (Debian/Ubuntu family) | Builds and unit tests pass in CI (`ubuntu-latest`); a `.deb` package is built in CI. GUI not yet verified on real machines for every distribution. |
 | Fedora, Arch Linux, other distributions | Not verified yet. Building from source should work with libarchive installed. |
-| Windows 10/11 x64 | An NSIS installer script exists (`packaging/build-windows.sh`) but the Windows build is **not yet verified in CI or on real machines**. |
+| Windows 10/11 x64 | Built and tested in CI on `windows-latest` (Windows Server): tests, NSIS installer, portable ZIP, silent install, one start of the program and uninstall. **Not yet verified on real Windows 10 or 11 machines.** See [docs/install-windows.md](docs/install-windows.md). |
 | macOS, Windows ARM64 | Not supported yet. |
 
 Executables are **not code-signed**.
@@ -68,6 +68,13 @@ install it:
 ```bash
 sudo apt install ./proziphl_1.0.0_amd64.deb
 ```
+
+## Installation (Windows 11)
+
+See the [Windows installation guide](docs/install-windows.md): installer
+(`ProZipHL-<version>-Setup-Windows11-x64.exe`, per-user, no administrator
+rights) or portable ZIP. Neither is signed yet, so expect a SmartScreen
+warning.
 
 ## Building from source
 
@@ -88,8 +95,9 @@ To build the `.deb` package (written to `dist/`):
 packaging/build-deb.sh
 ```
 
-For Windows there is `packaging/build-windows.sh` (requires MinGW-w64,
-libarchive for MinGW and NSIS).
+For Windows, `packaging/build-windows.sh` builds the installer and the
+portable ZIP (MSYS2 or MinGW-w64, libarchive for MinGW, NSIS); see
+[docs/install-windows.md](docs/install-windows.md#building-the-windows-packages-yourself).
 
 ## Contributing
 
