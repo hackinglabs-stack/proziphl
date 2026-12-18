@@ -42,7 +42,7 @@ if not any(name.startswith("libarchive-") for name in bundled):
 
 with Path(install).open("w", encoding="utf-8") as add, Path(remove).open("w", encoding="utf-8") as delete:
     for name in sorted(bundled.values()):
-        print(f'  File "${{PAYLOAD}}/{name}"', file=add)
+        print(f'  File "${{PAYLOAD}}\\{name}"', file=add)
         print(f'  Delete "$INSTDIR\\{name}"', file=delete)
     licenses = stage / "Licenze"
     for path in sorted(licenses.rglob("*"), reverse=True):

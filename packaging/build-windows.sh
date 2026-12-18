@@ -35,6 +35,14 @@ native_path() {
     printf '%s\n' "$1"
   fi
 }
+# makensis on Windows needs backslashes in File paths.
+nsis_path() {
+  if command -v cygpath >/dev/null; then
+    cygpath -w -- "$1"
+  else
+    printf '%s\n' "$1"
+  fi
+}
 
 version=$(cargo metadata --no-deps --format-version 1 | python3 -c \
   'import json, sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "proziphl"))')
@@ -103,10 +111,10 @@ if command -v cygpath >/dev/null; then
   export MSYS2_ARG_CONV_EXCL='*'
   option=/D
 fi
-"$compiler" -WX "${option}VERSION=$version" "${option}OUTPUT=$(native_path "$work/installer.exe")" \
-  "${option}PAYLOAD=$(native_path "$payload")" "${option}DLL_INSTALL=$(native_path "$work/install.nsh")" \
-  "${option}DLL_REMOVE=$(native_path "$work/remove.nsh")" "${option}SOURCE=$(native_path "$PWD")" \
-  "$(native_path "$PWD/packaging/proziphl.nsi")"
+"$compiler" -WX "${option}VERSION=$version" "${option}OUTPUT=$(nsis_path "$work/installer.exe")" \
+  "${option}PAYLOAD=$(nsis_path "$payload")" "${option}DLL_INSTALL=$(nsis_path "$work/install.nsh")" \
+  "${option}DLL_REMOVE=$(nsis_path "$work/remove.nsh")" "${option}SOURCE=$(nsis_path "$PWD")" \
+  "$(nsis_path "$PWD/packaging/proziphl.nsi")"
 mv -f -- "$work/installer.exe" "$installer"
 
 # Portable ZIP: the same files as the installer, in a ProZipHL folder.

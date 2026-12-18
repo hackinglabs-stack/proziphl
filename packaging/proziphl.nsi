@@ -1,6 +1,7 @@
 ; ProZipHL installer for Windows 10/11 x64 (per-user, no administrator rights).
 ; Built by packaging/build-windows.sh, which defines VERSION, OUTPUT, PAYLOAD,
-; DLL_INSTALL, DLL_REMOVE and SOURCE.
+; DLL_INSTALL, DLL_REMOVE and SOURCE. Paths use backslashes: makensis on Windows
+; splits File paths only at "\", and makensis on Linux converts them to "/".
 Unicode true
 !include "MUI2.nsh"
 !include "LogicLib.nsh"
@@ -29,8 +30,8 @@ VIAddVersionKey /LANG=1033 "FileDescription" "ProZipHL ${VERSION} setup"
 VIAddVersionKey /LANG=1033 "FileVersion" "${VERSION}"
 VIAddVersionKey /LANG=1033 "ProductVersion" "${VERSION}"
 
-!define MUI_ICON "${SOURCE}/packaging/proziphl.ico"
-!define MUI_UNICON "${SOURCE}/packaging/proziphl.ico"
+!define MUI_ICON "${SOURCE}\packaging\proziphl.ico"
+!define MUI_UNICON "${SOURCE}\packaging\proziphl.ico"
 !define MUI_ABORTWARNING
 !define MUI_LANGDLL_ALLLANGUAGES
 !define MUI_LANGDLL_REGISTRY_ROOT HKCU
@@ -40,7 +41,7 @@ VIAddVersionKey /LANG=1033 "ProductVersion" "${VERSION}"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\ProZipHL.exe"
 
 !insertmacro MUI_PAGE_WELCOME
-!insertmacro MUI_PAGE_LICENSE "${SOURCE}/LICENSE"
+!insertmacro MUI_PAGE_LICENSE "${SOURCE}\LICENSE"
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_INSTFILES
@@ -108,10 +109,10 @@ Section "$(SectionProgram)" SecProgram
   SetRegView 64
   !insertmacro CHECK_NOT_RUNNING
   SetOutPath "$INSTDIR"
-  File "${PAYLOAD}/ProZipHL.exe"
+  File "${PAYLOAD}\ProZipHL.exe"
   !include "${DLL_INSTALL}"
   SetOutPath "$INSTDIR\Licenze"
-  File /r "${PAYLOAD}/Licenze/*"
+  File /r "${PAYLOAD}\Licenze\*"
   SetOutPath "$INSTDIR"
   CreateShortcut "$SMPROGRAMS\ProZipHL.lnk" "$INSTDIR\ProZipHL.exe" "" "$INSTDIR\ProZipHL.exe" 0
   WriteUninstaller "$INSTDIR\Rimuovi-ProZipHL.exe"
