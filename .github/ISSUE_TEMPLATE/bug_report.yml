@@ -1,0 +1,49 @@
+name: Bug report
+description: Something does not work as expected / Qualcosa non funziona
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **WE ARE LOOKING FOR TESTERS AND DEVELOPERS!** Thank you for helping us improve ProZipHL.
+        **CERCHIAMO TESTER E SVILUPPATORI!** Grazie per aiutarci a migliorare ProZipHL.
+
+        You can write in English or Italian. **Do not report security vulnerabilities here**: see SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: ProZipHL version
+      placeholder: "1.0.0"
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version
+      placeholder: "Ubuntu 24.04 / Fedora 41 / Windows 11 23H2"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - .deb package
+        - Windows installer
+        - Built from source
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the archive format and, if possible, a small archive that reproduces the problem (no private data).
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behaviour
+    validations:
+      required: true
