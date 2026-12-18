@@ -168,6 +168,10 @@ jobs:
                             "$dir\Licenze\ProZipHL-LICENSE.txt", "$dir\Licenze\Rust\README.txt", $menu) {
             if (-not (Test-Path $path)) { throw "Missing after install: $path" }
           }
+          # Windows system DLLs must come from Windows, never from the package.
+          foreach ($dll in 'opengl32.dll', 'libgallium_wgl.dll', 'kernel32.dll') {
+            if (Test-Path "$dir\$dll") { throw "System or test-only DLL bundled: $dll" }
+          }
           $entry = Get-ItemProperty $key
           if ($entry.InstallLocation -ne $dir) { throw "Wrong InstallLocation: $($entry.InstallLocation)" }
           Write-Output "Installed $($entry.DisplayName) $($entry.DisplayVersion) in $dir"

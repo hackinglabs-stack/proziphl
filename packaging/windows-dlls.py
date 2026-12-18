@@ -27,10 +27,12 @@ while pending:
         key = dependency.lower()
         if key in bundled:
             continue
+        # Windows DLLs are never bundled, even when the MinGW directory has a
+        # replacement (MSYS2 Mesa ships a software opengl32.dll, for example).
+        if key.removesuffix(".dll") in system or key.startswith(("api-ms-win-", "ext-ms-win-")):
+            continue
         dll = available.get(key)
         if dll is None:
-            if key.removesuffix(".dll") in system or key.startswith(("api-ms-win-", "ext-ms-win-")):
-                continue
             raise SystemExit(f"{binary.name}: missing {dependency} in {directory}")
         bundled[key] = dll.name
         destination = stage / dll.name
