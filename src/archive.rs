@@ -87,15 +87,38 @@ pub struct Extraction {
     pub skipped: usize,
 }
 
+#[cfg(target_os = "linux")]
+const LC_CTYPE: std::ffi::c_int = 0;
+#[cfg(not(target_os = "linux"))]
+const LC_CTYPE: std::ffi::c_int = 2;
+
+/// Sets the character-classification locale that libarchive uses to convert
+/// entry names. Entry names are always exchanged with libarchive as UTF-8, so
+/// on Unix a UTF-8 `LC_CTYPE` is required: under the "C"/POSIX locale the 7Z
+/// writer silently drops non-ASCII names and the 7Z reader rejects them.
 pub fn init() {
     static INIT: Once = Once::new();
-    #[cfg(target_os = "linux")]
-    let lc_ctype = 0;
-    #[cfg(not(target_os = "linux"))]
-    let lc_ctype = 2;
     INIT.call_once(|| unsafe {
-        lib::setlocale(lc_ctype, c"".as_ptr());
+        let chosen = string_at(lib::setlocale(LC_CTYPE, c"".as_ptr()));
+        #[cfg(unix)]
+        if !chosen.as_deref().is_some_and(is_utf8_locale) {
+            for fallback in [c"C.UTF-8", c"C.utf8", c"en_US.UTF-8", c"UTF-8"] {
+                if string_at(lib::setlocale(LC_CTYPE, fallback.as_ptr()))
+                    .is_some_and(|name| is_utf8_locale(&name))
+                {
+                    break;
+                }
+            }
+        }
+        #[cfg(not(unix))]
+        let _ = chosen;
     });
+}
+
+#[cfg(any(unix, test))]
+fn is_utf8_locale(name: &str) -> bool {
+    let lower = name.to_ascii_lowercase();
+    lower.contains("utf-8") || lower.contains("utf8")
 }
 
 fn invalid(message: impl Into<String>) -> io::Error {
@@ -361,6 +384,9 @@ impl Writer {
         let directory = kind == Kind::Directory;
         unsafe {
             lib::archive_entry_set_pathname_utf8(raw, name.as_ptr());
+            // `Mode` is `u16` on Windows and macOS, so the conversion is only
+            // a no-op on the other targets.
+            #[allow(clippy::useless_conversion)]
             lib::archive_entry_set_filetype(
                 raw,
                 if directory {
@@ -504,10 +530,10 @@ pub fn preview(path: &Path, password: &str, index: usize) -> Result<String> {
         sample.truncate(LIMIT);
         if truncated {
             // The preview limit can cut through a multi-byte UTF-8 character.
-            if let Err(error) = std::str::from_utf8(&sample) {
-                if error.error_len().is_none() {
-                    sample.truncate(error.valid_up_to());
-                }
+            if let Err(error) = std::str::from_utf8(&sample)
+                && error.error_len().is_none()
+            {
+                sample.truncate(error.valid_up_to());
             }
         }
         let text = std::str::from_utf8(&sample)
@@ -963,5 +989,175 @@ mod tests {
             .unwrap();
             assert_eq!(verify(&path, password).unwrap(), 1);
         }
+    }
+
+    struct Scratch(PathBuf);
+
+    impl Scratch {
+        fn new(label: &str) -> Self {
+            static NEXT: AtomicU64 = AtomicU64::new(0);
+            let path = std::env::temp_dir().join(format!(
+                "proziphl-{label}-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+    }
+
+    impl Drop for Scratch {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    /// Writes an archive whose entry names are taken verbatim, bypassing the
+    /// validation done by `create`, to simulate a hostile archive.
+    fn hostile_zip(path: &Path, entries: &[(&str, &str)]) {
+        let mut writer = Writer::open(path, Format::Zip, 5, "").unwrap();
+        for (name, body) in entries {
+            writer
+                .header(name, Kind::File, body.len() as u64, 0)
+                .unwrap();
+            writer.write_all(body.as_bytes()).unwrap();
+            writer.entry_done().unwrap();
+        }
+        writer.finish().unwrap();
+    }
+
+    fn options(destination: &Path, conflict: Conflict) -> ExtractOptions {
+        ExtractOptions {
+            destination: destination.to_path_buf(),
+            subfolder: false,
+            keep_folders: true,
+            conflict,
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn init_selects_a_utf8_character_locale() {
+        // Regression: under LANG=C the 7Z writer dropped non-ASCII names.
+        init();
+        let current = string_at(unsafe { lib::setlocale(LC_CTYPE, ptr::null()) });
+        assert!(
+            current.as_deref().is_some_and(is_utf8_locale),
+            "LC_CTYPE is {current:?}"
+        );
+    }
+
+    #[test]
+    fn utf8_locale_names_are_recognised() {
+        for name in ["C.UTF-8", "C.utf8", "it_IT.UTF-8", "UTF-8"] {
+            assert!(is_utf8_locale(name), "{name}");
+        }
+        for name in ["C", "POSIX", "it_IT.ISO-8859-1"] {
+            assert!(!is_utf8_locale(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn non_ascii_names_survive_seven_zip_round_trip() {
+        let scratch = Scratch::new("utf8");
+        let input = scratch.0.join("perché");
+        fs::create_dir(&input).unwrap();
+        fs::write(input.join("città è.txt"), "ciao").unwrap();
+        let path = scratch.0.join("nomi.7z");
+        create(std::slice::from_ref(&input), &path, Format::SevenZip, 5, "").unwrap();
+        let names: Vec<_> = list(&path, "")
+            .unwrap()
+            .items
+            .into_iter()
+            .map(|item| item.name)
+            .collect();
+        assert!(
+            names.iter().any(|name| name == "perché/città è.txt"),
+            "{names:?}"
+        );
+    }
+
+    #[test]
+    fn hostile_entry_names_never_escape_the_destination() {
+        let scratch = Scratch::new("zipslip");
+        let archive = scratch.0.join("hostile.zip");
+        hostile_zip(
+            &archive,
+            &[
+                ("../escaped.txt", "evil"),
+                ("inner/../../escaped2.txt", "evil"),
+                ("..\\escaped3.txt", "evil"),
+                ("safe/ok.txt", "fine"),
+            ],
+        );
+        let destination = scratch.0.join("out");
+        fs::create_dir(&destination).unwrap();
+        let summary = extract(
+            &archive,
+            "",
+            None,
+            &options(&destination, Conflict::Replace),
+        )
+        .unwrap();
+        assert_eq!(summary.written, 1);
+        assert_eq!(summary.skipped, 3);
+        assert_eq!(
+            fs::read_to_string(destination.join("safe/ok.txt")).unwrap(),
+            "fine"
+        );
+        for name in ["escaped.txt", "escaped2.txt", "escaped3.txt"] {
+            assert!(!scratch.0.join(name).exists(), "{name} escaped");
+        }
+    }
+
+    #[test]
+    fn skip_mode_never_overwrites_existing_files() {
+        let scratch = Scratch::new("skip");
+        let archive = scratch.0.join("a.zip");
+        hostile_zip(&archive, &[("note.txt", "from archive")]);
+        let destination = scratch.0.join("out");
+        fs::create_dir(&destination).unwrap();
+        fs::write(destination.join("note.txt"), "precious").unwrap();
+        let summary = extract(&archive, "", None, &options(&destination, Conflict::Skip)).unwrap();
+        assert_eq!((summary.written, summary.skipped), (0, 1));
+        assert_eq!(
+            fs::read_to_string(destination.join("note.txt")).unwrap(),
+            "precious"
+        );
+        let summary = extract(
+            &archive,
+            "",
+            None,
+            &options(&destination, Conflict::Replace),
+        )
+        .unwrap();
+        assert_eq!(summary.written, 1);
+        assert_eq!(
+            fs::read_to_string(destination.join("note.txt")).unwrap(),
+            "from archive"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn extraction_does_not_follow_symlinked_directories() {
+        let scratch = Scratch::new("symlink");
+        let outside = scratch.0.join("outside");
+        fs::create_dir(&outside).unwrap();
+        let destination = scratch.0.join("out");
+        fs::create_dir(&destination).unwrap();
+        std::os::unix::fs::symlink(&outside, destination.join("link")).unwrap();
+        let archive = scratch.0.join("a.zip");
+        hostile_zip(&archive, &[("link/planted.txt", "evil")]);
+        assert!(
+            extract(
+                &archive,
+                "",
+                None,
+                &options(&destination, Conflict::Replace)
+            )
+            .is_err()
+        );
+        assert!(!outside.join("planted.txt").exists());
     }
 }

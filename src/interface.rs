@@ -431,19 +431,19 @@ impl ProZip {
                 }
             }
             Action::Preview => {
-                if let Some(opened) = &self.opened {
-                    if let Some(item) = opened.selected_file() {
-                        self.start(
-                            ctx,
-                            Job::Preview {
-                                path: opened.path.clone(),
-                                password: opened.password.clone(),
-                                index: item.index,
-                                title: item.name.clone(),
-                            },
-                            item.encrypted && opened.password.is_empty(),
-                        );
-                    }
+                if let Some(opened) = &self.opened
+                    && let Some(item) = opened.selected_file()
+                {
+                    self.start(
+                        ctx,
+                        Job::Preview {
+                            path: opened.path.clone(),
+                            password: opened.password.clone(),
+                            index: item.index,
+                            title: item.name.clone(),
+                        },
+                        item.encrypted && opened.password.is_empty(),
+                    );
                 }
             }
             Action::Delete => {
@@ -457,21 +457,21 @@ impl ProZip {
     }
 
     fn edit(&mut self, ctx: &Context, add: Vec<PathBuf>, remove: BTreeSet<usize>) {
-        if let Some(opened) = &self.opened {
-            if let Some(format) = opened.listing.writable {
-                self.start(
-                    ctx,
-                    Job::Edit {
-                        path: opened.path.clone(),
-                        format,
-                        encrypted: opened.listing.encrypted,
-                        password: opened.password.clone(),
-                        add,
-                        remove,
-                    },
-                    opened.listing.encrypted && opened.password.is_empty(),
-                );
-            }
+        if let Some(opened) = &self.opened
+            && let Some(format) = opened.listing.writable
+        {
+            self.start(
+                ctx,
+                Job::Edit {
+                    path: opened.path.clone(),
+                    format,
+                    encrypted: opened.listing.encrypted,
+                    password: opened.password.clone(),
+                    add,
+                    remove,
+                },
+                opened.listing.encrypted && opened.password.is_empty(),
+            );
         }
     }
 
@@ -1268,14 +1268,13 @@ impl ProZip {
                         }
                         ui.horizontal(|ui| {
                             ui.label("Destinazione");
-                            if ui.button("Scegli cartella…").clicked() {
-                                if let Some(path) = rfd::FileDialog::new()
+                            if ui.button("Scegli cartella…").clicked()
+                                && let Some(path) = rfd::FileDialog::new()
                                     .set_title("Destinazione di estrazione")
                                     .set_directory(&options.destination)
                                     .pick_folder()
-                                {
-                                    options.destination = path;
-                                }
+                            {
+                                options.destination = path;
                             }
                         });
                         ui.add(egui::Label::new(options.destination.display().to_string()).wrap());
