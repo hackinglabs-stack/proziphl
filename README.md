@@ -62,17 +62,17 @@ Executables are **not code-signed**.
 
 ## Installation (Debian / Ubuntu / Pop!_OS)
 
-Download `proziphl_1.0.0_amd64.deb` from the [Releases](../../releases) page and
+Download `proziphl_1.0.1_amd64.deb` from the [Releases](../../releases) page and
 install it:
 
 ```bash
-sudo apt install ./proziphl_1.0.0_amd64.deb
+sudo apt install ./proziphl_1.0.1_amd64.deb
 ```
 
-## Installation (Windows 11)
+## Installation (Windows 10/11)
 
 See the [Windows installation guide](docs/install-windows.md): installer
-(`ProZipHL-<version>-Setup-Windows11-x64.exe`, per-user, no administrator
+(`ProZipHL-<version>-Setup-Windows-x64.exe`, per-user, no administrator
 rights) or portable ZIP. Neither is signed yet, so expect a SmartScreen
 warning.
 

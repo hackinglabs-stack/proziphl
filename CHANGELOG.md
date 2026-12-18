@@ -6,6 +6,12 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-18
+
+First release with Windows files (installer and portable ZIP). They are built
+and tested in CI on `windows-latest` (Windows Server), are **not code-signed**
+and have **not yet been verified on real Windows 10 or 11 machines**.
+
 ### Fixed
 
 - The Windows build script stopped with "missing XmlLite.dll": current MSYS2
@@ -19,10 +25,11 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
-- Windows 11 x64 packages: a per-user NSIS installer (Italian and English,
+- Windows 10/11 x64 packages: a per-user NSIS installer (Italian and English,
   licence page, optional desktop shortcut, Windows 10+ and x64 checks, refuses
   to overwrite a running ProZipHL, complete uninstall entry) and a portable
-  ZIP, both built by `packaging/build-windows.sh`.
+  ZIP, both built by `packaging/build-windows.sh`. The installer is named
+  `ProZipHL-<version>-Setup-Windows-x64.exe` (one file for Windows 10 and 11).
 - `ProZipHL.exe` now carries the program icon, version information and an
   application manifest (Windows 10/11, per-monitor DPI awareness, user rights
   only); the window and taskbar show the ProZipHL icon on every platform.
@@ -56,5 +63,6 @@ and the project follows [Semantic Versioning](https://semver.org/).
   libarchive; create and modify ZIP and 7Z archives; AES-256 passwords for ZIP;
   `.deb` package for Debian/Ubuntu.
 
-[Unreleased]: https://github.com/hackinglabs-stack/proziphl/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/hackinglabs-stack/proziphl/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/hackinglabs-stack/proziphl/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/hackinglabs-stack/proziphl/releases/tag/v1.0.0

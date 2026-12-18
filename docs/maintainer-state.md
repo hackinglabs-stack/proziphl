@@ -5,7 +5,10 @@ run, updated with each run's pull request). Newest entries first in each list.
 
 ## Current status (2026-12-18)
 
-- Version on `main`: 1.0.0 (release `v1.0.0` with `proziphl_1.0.0_amd64.deb`).
+- Version on `main`: 1.0.1. Release `v1.0.1` (2026-12-18): `.deb`, Windows
+  installer `ProZipHL-1.0.1-Setup-Windows-x64.exe` and portable ZIP, all built
+  by CI on `main` and attached with SHA-256 checksums. Earlier: `v1.0.0`
+  (`.deb` only).
 - Code: Rust 2024, egui/eframe 0.33 GUI, libarchive via FFI (`src/archive_sys.rs`).
   Create/modify: ZIP, 7Z. Read: everything libarchive supports.
 - MSRV: 1.89 (verified locally with `cargo +1.89 check --locked`; 1.88 fails
@@ -18,6 +21,14 @@ run, updated with each run's pull request). Newest entries first in each list.
 - Open PRs from others: none. Open issues from others: none.
 
 ## Run log
+
+### 2026-12-18 — release 1.0.1
+
+- PR #7 (Windows packages and CI job) merged at the maintainer's request
+  after local Linux checks and green CI.
+- Version 1.0.1; installer renamed `Setup-Windows-x64` (one file for
+  Windows 10 and 11). Release assets come from the CI run on `main`, not
+  from a local build. Still unsigned and not verified on real Windows 10/11.
 
 ### 2026-12-18 — run 2 (Windows 11 packages)
 

@@ -62,17 +62,17 @@ Gli eseguibili **non sono firmati digitalmente**.
 
 ## Installazione (Debian / Ubuntu / Pop!_OS)
 
-Scarica `proziphl_1.0.0_amd64.deb` dalla pagina [Releases](../../releases) e
+Scarica `proziphl_1.0.1_amd64.deb` dalla pagina [Releases](../../releases) e
 installalo:
 
 ```bash
-sudo apt install ./proziphl_1.0.0_amd64.deb
+sudo apt install ./proziphl_1.0.1_amd64.deb
 ```
 
-## Installazione (Windows 11)
+## Installazione (Windows 10/11)
 
 Vedi la [guida all'installazione su Windows](docs/install-windows.it.md):
-installer (`ProZipHL-<versione>-Setup-Windows11-x64.exe`, per il solo utente,
+installer (`ProZipHL-<versione>-Setup-Windows-x64.exe`, per il solo utente,
 senza diritti di amministratore) oppure ZIP portable. Nessuno dei due è ancora
 firmato: è normale un avviso di SmartScreen.
 

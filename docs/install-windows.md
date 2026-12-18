@@ -1,4 +1,4 @@
-# Installing ProZipHL on Windows 11
+# Installing ProZipHL on Windows 10 and 11
 
 *Leggi in italiano: [install-windows.it.md](install-windows.it.md)*
 
@@ -25,14 +25,14 @@ There are two Windows packages. Both contain the same program.
 
 | File | Use it when |
 | --- | --- |
-| `ProZipHL-<version>-Setup-Windows11-x64.exe` | You want a normal installation with a Start menu entry and an uninstaller. |
+| `ProZipHL-<version>-Setup-Windows-x64.exe` | You want a normal installation with a Start menu entry and an uninstaller. |
 | `ProZipHL-<version>-Portable-Windows-x64.zip` | You want to run ProZipHL from a folder or a USB stick without installing it. |
 
 Where to get them:
 
 - **Releases** — the [Releases](https://github.com/hackinglabs-stack/proziphl/releases)
-  page, once a release includes the Windows files. Version 1.0.0 has only the
-  Debian package.
+  page. Version 1.0.1 is the first release with the Windows files; 1.0.0 has
+  only the Debian package.
 - **Test builds** — every CI run on `main` builds both files. Open the
   [CI workflow](https://github.com/hackinglabs-stack/proziphl/actions/workflows/ci.yml),
   choose a green run and download the `proziphl-windows` artifact (you need to
@@ -41,7 +41,7 @@ Where to get them:
 
 ## Install with the installer
 
-1. Run `ProZipHL-<version>-Setup-Windows11-x64.exe`.
+1. Run `ProZipHL-<version>-Setup-Windows-x64.exe`.
 2. **Microsoft Defender SmartScreen** probably shows *"Windows protected your
    PC"*, because the installer is not signed and is new. If you downloaded it
    from this repository, click **More info**, then **Run anyway**.
@@ -76,8 +76,8 @@ if the program is running.
 ### Silent installation (IT administrators)
 
 ```bat
-ProZipHL-<version>-Setup-Windows11-x64.exe /S
-ProZipHL-<version>-Setup-Windows11-x64.exe /S /D=C:\Tools\ProZipHL
+ProZipHL-<version>-Setup-Windows-x64.exe /S
+ProZipHL-<version>-Setup-Windows-x64.exe /S /D=C:\Tools\ProZipHL
 ```
 
 `/D=` must be the last argument and must not be quoted, even if the path

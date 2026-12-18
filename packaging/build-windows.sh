@@ -51,7 +51,7 @@ if [[ ! $version =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
   exit 1
 fi
 numeric_version="${BASH_REMATCH[1]},${BASH_REMATCH[2]},${BASH_REMATCH[3]},0"
-installer="$PWD/dist/ProZipHL-${version}-Setup-Windows11-x64.exe"
+installer="$PWD/dist/ProZipHL-${version}-Setup-Windows-x64.exe"
 portable="$PWD/dist/ProZipHL-${version}-Portable-Windows-x64.zip"
 
 mkdir -p target/packaging dist
