@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  linux:
+    name: Linux (fmt, clippy, tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libarchive-dev
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Formatting
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --locked
+      - name: Tests in a non-UTF-8 locale
+        run: LC_ALL=C LANG=C cargo test --locked
+
+  msrv:
+    name: Minimum supported Rust version (1.89)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libarchive-dev
+      - name: Install Rust 1.89
+        run: |
+          rustup toolchain install 1.89 --profile minimal
+          rustup default 1.89
+      - uses: Swatinem/rust-cache@v2
+      - name: Check
+        run: cargo check --all-targets --locked
+
+  deny:
+    name: Dependencies (advisories, licences)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories bans licenses sources
+
+  deb:
+    name: Debian package (build, install, remove)
+    runs-on: ubuntu-latest
+    needs: linux
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install system dependencies
+        run: sudo apt-get update && sudo apt-get install -y libarchive-dev
+      - name: Install Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build .deb
+        env:
+          CARGO_NET_OFFLINE: "false"
+        run: packaging/build-deb.sh
+      - name: Install, inspect and remove the package
+        run: |
+          set -euo pipefail
+          deb=$(ls dist/proziphl_*_amd64.deb)
+          dpkg-deb --info "$deb"
+          dpkg-deb --contents "$deb" > contents.txt
+          grep -F './usr/share/doc/proziphl/licenses/README.txt' contents.txt
+          sudo apt-get install -y "./$deb"
+          test -x /usr/bin/proziphl
+          test -f /usr/share/applications/proziphl.desktop
+          if ldd /usr/bin/proziphl | grep 'not found'; then exit 1; fi
+          sudo apt-get remove -y proziphl
+          test ! -e /usr/bin/proziphl
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proziphl-deb
+          path: dist/*.deb
+          if-no-files-found: error

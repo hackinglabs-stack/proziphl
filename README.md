@@ -1,45 +1,108 @@
 # ProZipHL
 
-Gestore di archivi desktop per Linux (e Windows), scritto in Rust con [egui/eframe](https://github.com/emilk/egui) e [libarchive](https://libarchive.org/).
+[![CI](https://github.com/hackinglabs-stack/proziphl/actions/workflows/ci.yml/badge.svg)](https://github.com/hackinglabs-stack/proziphl/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+*Leggi in italiano: [README.it.md](README.it.md)*
+
+ProZipHL is an open-source desktop archive manager written in Rust, built on
+[egui/eframe](https://github.com/emilk/egui) and
+[libarchive](https://libarchive.org/). It is developed by Hacking Labs APS.
+
+> **WE ARE LOOKING FOR TESTERS AND DEVELOPERS!** Help us improve ProZipHL, an
+> open-source archive manager written in Rust. We are looking for Linux and
+> Windows users, developers and contributors willing to test the software,
+> report issues and help shape its future.
+> See [CONTRIBUTING.md](CONTRIBUTING.md) and the
+> [good first issues](https://github.com/hackinglabs-stack/proziphl/labels/good%20first%20issue).
 
 ![ProZipHL](shots/now.png)
 
-## Funzioni
+## Features
 
-- **Aprire e sfogliare** archivi ZIP, 7Z, RAR, ISO, GZ, LZH e gli altri formati letti da libarchive, con navigazione a cartelle, filtro e selezione.
-- **Comprimere** file e cartelle in ZIP o 7Z, con livello di compressione selezionabile e password AES-256 per ZIP.
-- **Estrarre** tutto o solo la selezione, mantenendo la struttura, con sottocartella opzionale e scelta tra «Salta» e «Sostituisci».
-- **Verificare** l'integrità di un archivio senza estrarlo su disco.
-- **Modificare** archivi ZIP e 7Z aggiungendo o rimuovendo elementi; l'archivio viene sostituito solo dopo una scrittura riuscita.
+- **Open and browse** archives with folder navigation, filtering and selection.
+- **Create** ZIP or 7Z archives from files and folders, with a selectable
+  compression level and an optional AES-256 password for ZIP.
+- **Extract** everything or only the selection, keeping the folder structure,
+  with an optional sub-folder and a choice between *Skip* (default) and
+  *Replace* for existing files.
+- **Verify** an archive's integrity without writing anything to disk.
+- **Modify** ZIP and 7Z archives by adding or removing entries; the original is
+  replaced only after the new archive has been written successfully.
+- **Preview** UTF-8 text files inside an archive (first 256 KiB).
 
-Funziona solo in locale: niente telemetria, aggiornamenti remoti o servizi in background.
+ProZipHL works entirely offline: no telemetry, no remote updates, no
+background services.
 
-## Installazione (Debian / Ubuntu / Pop!_OS)
+## Format support
 
-Scarica `proziphl_1.0.0_amd64.deb` dalla pagina [Releases](../../releases) e installalo:
+| Format | Browse / extract | Create | Modify | Password |
+| --- | --- | --- | --- | --- |
+| ZIP | Yes (tested) | Yes (tested) | Yes (tested) | AES-256 create + read (tested) |
+| 7Z | Yes (tested) | Yes (tested) | Yes (tested) | Not supported |
+| RAR (v4/v5) | Read only, via libarchive (not yet covered by tests) | No | No | No |
+| TAR, TAR.GZ/BZ2/XZ/ZST | Via libarchive (not yet covered by tests) | No | No | — |
+| GZ, BZ2, XZ, ZST, LZ4 single streams | Via libarchive (not yet covered by tests) | No | No | — |
+| ISO 9660, CAB, LZH, CPIO, AR | Via libarchive (not yet covered by tests) | No | No | — |
+
+"Tested" means covered by the automated test suite on Linux. Formats marked
+"via libarchive" depend on the libarchive build installed on the system.
+Multi-volume archives and self-extracting archives are not supported yet.
+
+## Platform status
+
+| Platform | Status |
+| --- | --- |
+| Linux x86_64 (Debian/Ubuntu family) | Builds and unit tests pass in CI (`ubuntu-latest`); a `.deb` package is built in CI. GUI not yet verified on real machines for every distribution. |
+| Fedora, Arch Linux, other distributions | Not verified yet. Building from source should work with libarchive installed. |
+| Windows 10/11 x64 | An NSIS installer script exists (`packaging/build-windows.sh`) but the Windows build is **not yet verified in CI or on real machines**. |
+| macOS, Windows ARM64 | Not supported yet. |
+
+Executables are **not code-signed**.
+
+## Installation (Debian / Ubuntu / Pop!_OS)
+
+Download `proziphl_1.0.0_amd64.deb` from the [Releases](../../releases) page and
+install it:
 
 ```bash
 sudo apt install ./proziphl_1.0.0_amd64.deb
 ```
 
-## Compilare dai sorgenti
+## Building from source
 
-Servono Rust (edizione 2024) e le librerie di sviluppo di libarchive:
+You need Rust (edition 2024, Rust 1.89 or newer) and the libarchive
+development files:
 
 ```bash
-sudo apt install libarchive-dev
+sudo apt install libarchive-dev        # Debian / Ubuntu
+sudo dnf install libarchive-devel      # Fedora
+sudo pacman -S libarchive              # Arch Linux
 cargo build --release
 ./target/release/proziphl
 ```
 
-Per creare il pacchetto `.deb`:
+To build the `.deb` package (written to `dist/`):
 
 ```bash
 packaging/build-deb.sh
 ```
 
-Il pacchetto viene scritto in `dist/`. Per Windows c'è `packaging/build-windows.sh` (richiede MinGW e NSIS).
+For Windows there is `packaging/build-windows.sh` (requires MinGW-w64,
+libarchive for MinGW and NSIS).
 
-## Licenza
+## Contributing
 
-MIT, vedi [LICENSE](LICENSE).
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md), the
+[Code of Conduct](CODE_OF_CONDUCT.md) and the [security policy](SECURITY.md).
+The plan towards the next releases is in [ROADMAP.md](ROADMAP.md) and changes
+are tracked in [CHANGELOG.md](CHANGELOG.md).
+
+### Contributors
+
+- Hacking Labs APS — project owner and maintainer
+
+## License
+
+MIT, see [LICENSE](LICENSE). Third-party licences of the bundled
+dependencies are collected into the packages by `packaging/notices.py`.

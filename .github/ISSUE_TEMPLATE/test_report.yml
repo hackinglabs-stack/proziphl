@@ -1,0 +1,38 @@
+name: Test report
+description: Tell us how ProZipHL works on your system / Racconta come funziona sul tuo sistema
+labels: [testing]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **WE ARE LOOKING FOR TESTERS AND DEVELOPERS!** Reports from real machines help us verify Linux and Windows support.
+        **CERCHIAMO TESTER E SVILUPPATORI!** Le prove su macchine reali ci aiutano a verificare il supporto Linux e Windows.
+  - type: input
+    id: os
+    attributes:
+      label: Operating system, version and desktop environment
+      placeholder: "Pop!_OS 24.04, COSMIC / Windows 10 22H2"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: ProZipHL version and installation method
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: What worked?
+      options:
+        - label: Installation
+        - label: Start-up
+        - label: Opening ZIP / 7Z archives
+        - label: Creating ZIP / 7Z archives
+        - label: Extraction
+        - label: Integrity check
+        - label: Uninstallation
+  - type: textarea
+    id: notes
+    attributes:
+      label: Problems or notes
