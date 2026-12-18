@@ -1,4 +1,4 @@
-# Installare ProZipHL su Windows 11
+# Installare ProZipHL su Windows 10 e 11
 
 *Read in English: [install-windows.md](install-windows.md)*
 
@@ -27,14 +27,14 @@ Ci sono due pacchetti per Windows, con lo stesso programma.
 
 | File | Quando usarlo |
 | --- | --- |
-| `ProZipHL-<versione>-Setup-Windows11-x64.exe` | Per una normale installazione con voce nel menu Start e programma di disinstallazione. |
+| `ProZipHL-<versione>-Setup-Windows-x64.exe` | Per una normale installazione con voce nel menu Start e programma di disinstallazione. |
 | `ProZipHL-<versione>-Portable-Windows-x64.zip` | Per usare ProZipHL da una cartella o da una chiavetta USB senza installarlo. |
 
 Dove trovarli:
 
 - **Release** — la pagina [Releases](https://github.com/hackinglabs-stack/proziphl/releases),
-  quando una release conterrà i file per Windows. La versione 1.0.0 contiene
-  solo il pacchetto Debian.
+  La versione 1.0.1 è la prima release con i file per Windows; la 1.0.0
+  contiene solo il pacchetto Debian.
 - **Build di prova** — ogni esecuzione della CI su `main` produce entrambi i
   file. Aprite il
   [workflow CI](https://github.com/hackinglabs-stack/proziphl/actions/workflows/ci.yml),
@@ -44,7 +44,7 @@ Dove trovarli:
 
 ## Installare con l'installer
 
-1. Avviate `ProZipHL-<versione>-Setup-Windows11-x64.exe`.
+1. Avviate `ProZipHL-<versione>-Setup-Windows-x64.exe`.
 2. **Microsoft Defender SmartScreen** probabilmente mostrerà *"PC protetto da
    Windows"*, perché l'installer è nuovo e non firmato. Se l'avete scaricato da
    questo repository, fate clic su **Ulteriori informazioni** e poi su
@@ -80,8 +80,8 @@ aperto, l'installer si ferma con un messaggio.
 ### Installazione silenziosa (amministratori IT)
 
 ```bat
-ProZipHL-<versione>-Setup-Windows11-x64.exe /S
-ProZipHL-<versione>-Setup-Windows11-x64.exe /S /D=C:\Strumenti\ProZipHL
+ProZipHL-<versione>-Setup-Windows-x64.exe /S
+ProZipHL-<versione>-Setup-Windows-x64.exe /S /D=C:\Strumenti\ProZipHL
 ```
 
 `/D=` deve essere l'ultimo argomento e non va tra virgolette, anche se il
