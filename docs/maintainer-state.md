@@ -3,7 +3,7 @@
 Persistent state of the autonomous maintainer runs (read at the start of each
 run, updated with each run's pull request). Newest entries first in each list.
 
-## Current status (2026-12-18)
+## Current status (2026-12-19)
 
 - Version on `main`: 1.0.1. Release `v1.0.1` (2026-12-18): `.deb`, Windows
   installer `ProZipHL-1.0.1-Setup-Windows-x64.exe` and portable ZIP, all built
@@ -19,8 +19,22 @@ run, updated with each run's pull request). Newest entries first in each list.
   Windows not yet verified on real Windows 10/11 machines.
 - Branch protection on `main`: none (reported to the owner).
 - Open PRs from others: none. Open issues from others: none.
+- Extraction has decompression-bomb limits (`archive::Limits`: 1 TiB total,
+  10,000:1 ratio after 1 GiB, 1,000,000 entries), not yet adjustable in the UI.
 
 ## Run log
+
+### 2026-12-19 — run 4 (decompression-bomb limits)
+
+- No external PRs or issues. CI on `main` (22fddeb) green on all 5 jobs.
+- Added extraction limits on decoded bytes (total size, compression ratio,
+  entry count) with 5 new tests (incl. a raw gzip stream with no declared
+  size). README/README.it "Extraction safety" section, CHANGELOG, ROADMAP.
+- Closed issue #4 (English NSIS installer): already done in PR #7. Opened a
+  replacement good first issue (corrupted-ZIP verify test).
+- Local verification (Linux container): fmt, clippy -D warnings, 14 tests
+  (also LC_ALL=C). cargo-deny not installed locally (dependencies unchanged;
+  CI runs it).
 
 ### 2026-12-18 — release 1.0.1
 
@@ -84,9 +98,10 @@ run, updated with each run's pull request). Newest entries first in each list.
 
 ## Next steps
 
-1. Check CI result of the run-1 PR on `main`.
-2. Windows: check the first `windows-latest` CI runs; ask testers to verify
+1. Windows: check the first `windows-latest` CI runs; ask testers to verify
    on real Windows 10/11; then publish the Windows files with a release.
-3. Decompression-bomb limits (total size / entry count) with tests.
-4. UCS Labs / ArtCraft analysis in `docs/ucs-labs-artcraft.md`.
-5. Keep >= 4 open, unassigned "good first issue" issues.
+2. Decompression limits: free-disk-space check and UI settings.
+3. Format tests (TAR family, single streams) - see good first issue #5.
+4. Linux packages: AppImage / RPM / PKGBUILD in CI.
+5. UCS Labs / ArtCraft analysis in `docs/ucs-labs-artcraft.md`.
+6. Keep >= 4 open, unassigned "good first issue" issues.

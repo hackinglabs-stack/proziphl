@@ -34,6 +34,24 @@ ProZipHL is an open-source desktop archive manager written in Rust, built on
 ProZipHL works entirely offline: no telemetry, no remote updates, no
 background services.
 
+## Extraction safety
+
+Each protection below is covered by automated tests (run on Linux and in CI):
+
+- entries are never written outside the chosen folder (`../` paths, absolute
+  paths, drive prefixes and Windows reserved names are skipped);
+- existing symbolic links in the destination are not followed, and links or
+  special files inside the archive are not extracted;
+- existing files are kept unless you choose *Replace*; each file is written to
+  a temporary file first and only then moved into place;
+- **decompression-bomb limits**: extraction stops with an error, removing the
+  partially written file, when it would write more than 1 TiB, when the bytes
+  written exceed 10,000 times the archive size (checked after the first GiB),
+  or when the archive has more than 1,000,000 entries. Sizes are counted on
+  the data actually decompressed, not on the sizes declared in the archive.
+  Files completed before the stop are kept. The limits are not configurable
+  from the interface yet, and free disk space is not checked in advance.
+
 ## Format support
 
 | Format | Browse / extract | Create | Modify | Password |

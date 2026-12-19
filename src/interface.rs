@@ -415,6 +415,7 @@ impl ProZip {
                         subfolder: true,
                         keep_folders: true,
                         conflict: Conflict::Skip,
+                        limits: archive::Limits::default(),
                     }));
                 }
             }

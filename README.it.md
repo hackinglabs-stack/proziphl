@@ -34,6 +34,28 @@ ProZipHL è un gestore di archivi desktop open source scritto in Rust, basato su
 ProZipHL funziona solo in locale: niente telemetria, aggiornamenti remoti o
 servizi in background.
 
+## Sicurezza dell'estrazione
+
+Ogni protezione qui sotto è coperta da test automatici (eseguiti su Linux e in
+CI):
+
+- le voci non vengono mai scritte fuori dalla cartella scelta (percorsi con
+  `../`, percorsi assoluti, prefissi di unità e nomi riservati di Windows
+  vengono saltati);
+- i collegamenti simbolici già presenti nella destinazione non vengono seguiti,
+  e collegamenti o file speciali contenuti nell'archivio non vengono estratti;
+- i file esistenti vengono conservati a meno che si scelga «Sostituisci»; ogni
+  file viene scritto prima in un file temporaneo e solo dopo spostato al suo
+  posto;
+- **limiti contro le decompression bomb**: l'estrazione si ferma con un errore,
+  eliminando il file scritto a metà, se dovesse scrivere più di 1 TiB, se i
+  byte scritti superano di 10.000 volte la dimensione dell'archivio (controllo
+  attivo dopo il primo GiB) o se l'archivio contiene più di 1.000.000 di voci.
+  Le dimensioni sono contate sui dati realmente decompressi, non su quelle
+  dichiarate nell'archivio. I file completati prima dell'arresto restano.
+  I limiti non sono ancora modificabili dall'interfaccia e lo spazio libero su
+  disco non viene controllato in anticipo.
+
 ## Formati supportati
 
 | Formato | Sfoglia / estrai | Crea | Modifica | Password |
