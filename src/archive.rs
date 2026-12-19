@@ -79,9 +79,75 @@ pub struct ExtractOptions {
     pub subfolder: bool,
     pub keep_folders: bool,
     pub conflict: Conflict,
+    pub limits: Limits,
 }
 
-#[derive(Default)]
+/// Resource caps applied while extracting, to stop decompression bombs from
+/// exhausting disk space or memory. Sizes are counted on the bytes actually
+/// produced by the decoder, never on the sizes declared in entry headers,
+/// which a hostile archive can forge.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Limits {
+    /// Maximum number of entries read from the archive (also bounds the
+    /// memory used by the listing).
+    pub max_entries: usize,
+    /// Maximum number of bytes written to disk by one extraction.
+    pub max_total_bytes: u64,
+    /// Maximum ratio between the bytes written and the archive file size...
+    pub max_ratio: u64,
+    /// ...enforced only once more than this many bytes have been written, so
+    /// that small, highly compressible archives are never rejected.
+    pub ratio_grace_bytes: u64,
+}
+
+pub const DEFAULT_MAX_ENTRIES: usize = 1_000_000;
+
+impl Default for Limits {
+    fn default() -> Self {
+        Self {
+            max_entries: DEFAULT_MAX_ENTRIES,
+            max_total_bytes: 1 << 40,
+            max_ratio: 10_000,
+            ratio_grace_bytes: 1 << 30,
+        }
+    }
+}
+
+/// Running count of the bytes written by one extraction, checked against
+/// [`Limits`] after every decoded block.
+struct Budget {
+    limits: Limits,
+    archive_bytes: u64,
+    written: u64,
+}
+
+impl Budget {
+    fn charge(&mut self, bytes: u64) -> Result<()> {
+        self.written = self.written.saturating_add(bytes);
+        if self.written > self.limits.max_total_bytes {
+            return Err(limit_exceeded(format!(
+                "Estrazione interrotta: superato il limite di {} byte estratti.",
+                self.limits.max_total_bytes
+            )));
+        }
+        if self.written > self.limits.ratio_grace_bytes
+            && self.written / self.archive_bytes.max(1) > self.limits.max_ratio
+        {
+            return Err(limit_exceeded(format!(
+                "Estrazione interrotta: rapporto di compressione superiore a {}:1 \
+                 (possibile decompression bomb).",
+                self.limits.max_ratio
+            )));
+        }
+        Ok(())
+    }
+}
+
+fn limit_exceeded(message: String) -> io::Error {
+    io::Error::new(io::ErrorKind::QuotaExceeded, message)
+}
+
+#[derive(Debug, Default)]
 pub struct Extraction {
     pub written: usize,
     pub skipped: usize,
@@ -180,6 +246,7 @@ fn native_path(path: &Path) -> Result<Vec<u16>> {
 struct Reader {
     handle: NonNull<lib::Archive>,
     index: usize,
+    max_entries: usize,
     raw_name: String,
 }
 
@@ -191,6 +258,7 @@ impl Reader {
         let reader = Self {
             handle,
             index: 0,
+            max_entries: DEFAULT_MAX_ENTRIES,
             raw_name: path
                 .file_stem()
                 .unwrap_or_default()
@@ -230,6 +298,12 @@ impl Reader {
         let result = unsafe { lib::archive_read_next_header(a, &mut entry) };
         if result == lib::EOF {
             return Ok(None);
+        }
+        if self.index >= self.max_entries {
+            return Err(limit_exceeded(format!(
+                "L'archivio contiene più di {} voci: lettura interrotta.",
+                self.max_entries
+            )));
         }
         if result != lib::WARN || entry.is_null() {
             check(a, result)?;
@@ -625,7 +699,14 @@ pub fn extract(
     options: &ExtractOptions,
 ) -> Result<Extraction> {
     let mut reader = Reader::open(path, password)?;
+    reader.max_entries = options.limits.max_entries;
     let source = fs::canonicalize(path)?;
+    let mut budget = Budget {
+        limits: options.limits,
+        archive_bytes: fs::metadata(&source)?.len(),
+        written: 0,
+    };
+    let mut buffer = vec![0; BLOCK];
     let mut root = fs::canonicalize(&options.destination)?;
     if options.subfolder {
         let stem = path.file_stem().unwrap_or_default().to_string_lossy();
@@ -680,7 +761,14 @@ pub fn extract(
             .parent()
             .ok_or_else(|| invalid("Destinazione non valida."))?;
         let (staging, mut file) = Staging::new(parent)?;
-        reader.read_to(&mut file)?;
+        loop {
+            let bytes = reader.read_chunk(&mut buffer)?;
+            if bytes == 0 {
+                break;
+            }
+            budget.charge(bytes as u64)?;
+            file.write_all(&buffer[..bytes])?;
+        }
         file.flush()?;
         drop(file);
         match staging.commit(&output, options.conflict == Conflict::Replace) {
@@ -960,6 +1048,7 @@ mod tests {
                 subfolder: false,
                 keep_folders: true,
                 conflict: Conflict::Replace,
+                limits: Limits::default(),
             };
             assert_eq!(extract(&path, password, None, &options).unwrap().written, 2);
             assert_eq!(
@@ -1032,6 +1121,7 @@ mod tests {
             subfolder: false,
             keep_folders: true,
             conflict,
+            limits: Limits::default(),
         }
     }
 
@@ -1159,5 +1249,127 @@ mod tests {
             .is_err()
         );
         assert!(!outside.join("planted.txt").exists());
+    }
+
+    fn leftover_staging_files(directory: &Path) -> Vec<String> {
+        fs::read_dir(directory)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.ends_with(".tmp"))
+            .collect()
+    }
+
+    #[test]
+    fn default_limits_allow_ordinary_archives() {
+        let limits = Limits::default();
+        assert_eq!(limits.max_entries, DEFAULT_MAX_ENTRIES);
+        assert!(limits.max_total_bytes >= 1 << 40);
+        assert!(limits.ratio_grace_bytes >= 1 << 30);
+    }
+
+    #[test]
+    fn extraction_stops_at_the_total_size_limit() {
+        let scratch = Scratch::new("total");
+        let archive = scratch.0.join("a.zip");
+        hostile_zip(
+            &archive,
+            &[("small.txt", "1234"), ("big.txt", "0123456789abcdef")],
+        );
+        let destination = scratch.0.join("out");
+        fs::create_dir(&destination).unwrap();
+        let mut options = options(&destination, Conflict::Replace);
+        options.limits.max_total_bytes = 10;
+        let error = extract(&archive, "", None, &options).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::QuotaExceeded);
+        assert!(!destination.join("big.txt").exists());
+        assert!(leftover_staging_files(&destination).is_empty());
+    }
+
+    #[test]
+    fn extraction_stops_at_the_compression_ratio_limit() {
+        let scratch = Scratch::new("ratio");
+        let archive = scratch.0.join("bomb.zip");
+        let zeros = "\0".repeat(4 << 20);
+        hostile_zip(&archive, &[("zeros.bin", &zeros)]);
+        let archive_bytes = fs::metadata(&archive).unwrap().len();
+        assert!(
+            archive_bytes * 100 < zeros.len() as u64,
+            "fixture not compressed"
+        );
+        let destination = scratch.0.join("out");
+        fs::create_dir(&destination).unwrap();
+        let mut options = options(&destination, Conflict::Replace);
+        options.limits.max_ratio = 10;
+        options.limits.ratio_grace_bytes = 64 * 1024;
+        let error = extract(&archive, "", None, &options).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::QuotaExceeded);
+        assert!(!destination.join("zeros.bin").exists());
+        assert!(leftover_staging_files(&destination).is_empty());
+
+        // Below the grace threshold the same ratio is accepted.
+        options.limits.ratio_grace_bytes = zeros.len() as u64;
+        let summary = extract(&archive, "", None, &options).unwrap();
+        assert_eq!(summary.written, 1);
+        assert_eq!(
+            fs::metadata(destination.join("zeros.bin")).unwrap().len(),
+            zeros.len() as u64
+        );
+    }
+
+    #[test]
+    fn extraction_stops_at_the_entry_count_limit() {
+        let scratch = Scratch::new("entries");
+        let archive = scratch.0.join("many.zip");
+        hostile_zip(&archive, &[("1.txt", "a"), ("2.txt", "b"), ("3.txt", "c")]);
+        let destination = scratch.0.join("out");
+        fs::create_dir(&destination).unwrap();
+        let mut options = options(&destination, Conflict::Replace);
+        options.limits.max_entries = 2;
+        let error = extract(&archive, "", None, &options).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::QuotaExceeded);
+        assert!(!destination.join("3.txt").exists());
+        options.limits.max_entries = 3;
+        assert_eq!(extract(&archive, "", None, &options).unwrap().written, 3);
+    }
+
+    /// Builds a single-member gzip stream using one stored deflate block.
+    fn stored_gzip(data: &[u8]) -> Vec<u8> {
+        let mut crc = !0u32;
+        for byte in data {
+            crc ^= u32::from(*byte);
+            for _ in 0..8 {
+                crc = (crc >> 1) ^ (0xEDB8_8320 & 0u32.wrapping_sub(crc & 1));
+            }
+        }
+        let length = u16::try_from(data.len()).unwrap();
+        let mut out = vec![0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff, 1];
+        out.extend_from_slice(&length.to_le_bytes());
+        out.extend_from_slice(&(!length).to_le_bytes());
+        out.extend_from_slice(data);
+        out.extend_from_slice(&(!crc).to_le_bytes());
+        out.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        out
+    }
+
+    #[test]
+    fn limits_apply_to_decoded_bytes_when_the_size_is_unknown() {
+        // A bare gzip stream declares no entry size; the budget must still be
+        // enforced on the bytes the decoder actually produces.
+        let scratch = Scratch::new("gzip");
+        let archive = scratch.0.join("data.gz");
+        fs::write(&archive, stored_gzip(&[7; 4096])).unwrap();
+        let listing = list(&archive, "").unwrap();
+        assert_eq!(listing.items.len(), 1);
+        let destination = scratch.0.join("out");
+        fs::create_dir(&destination).unwrap();
+        let mut options = options(&destination, Conflict::Replace);
+        options.limits.max_total_bytes = 100;
+        let error = extract(&archive, "", None, &options).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::QuotaExceeded);
+        assert!(!destination.join("data").exists());
+        assert!(leftover_staging_files(&destination).is_empty());
+        options.limits.max_total_bytes = 4096;
+        assert_eq!(extract(&archive, "", None, &options).unwrap().written, 1);
+        assert_eq!(fs::read(destination.join("data")).unwrap(), vec![7; 4096]);
     }
 }

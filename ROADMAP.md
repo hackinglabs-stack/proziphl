@@ -26,8 +26,9 @@ cross-platform support and safety.
    Explorer context menu (compress / extract), each with a clean uninstall.
    NSIS is kept because it is already in place, supports per-user installs
    without admin rights and can be built on Linux and Windows.
-3. **Decompression-bomb limits**: configurable caps on total extracted size and
-   entry count, with tests.
+3. **Decompression-bomb limits**: done in the code (total size, compression
+   ratio and entry count, with tests). Still to do: make them adjustable from
+   the interface and check free disk space before extracting.
 4. **Format tests** for TAR, TAR.GZ/XZ/ZST, single-stream GZ/XZ/BZ2, ISO and
    RAR (read-only) using small fixtures.
 5. **Linux packages**: AppImage, RPM (Fedora), PKGBUILD (Arch/AUR), Flatpak,

@@ -6,6 +6,16 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Security
+
+- Decompression-bomb limits during extraction: ProZipHL stops with an error
+  (and removes the partially written file) when an extraction would write more
+  than 1 TiB, when the bytes written exceed 10,000 times the archive size
+  after the first GiB, or when an archive has more than 1,000,000 entries
+  (the entry cap also bounds the memory used to list an archive). Limits are
+  enforced on decompressed bytes, not on sizes declared in entry headers.
+  Covered by new tests, including a raw gzip stream with no declared size.
+
 ## [1.0.1] - 2026-12-18
 
 First release with Windows files (installer and portable ZIP). They are built
