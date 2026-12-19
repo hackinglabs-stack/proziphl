@@ -31,7 +31,7 @@ run, updated with each run's pull request). Newest entries first in each list.
   entry count) with 5 new tests (incl. a raw gzip stream with no declared
   size). README/README.it "Extraction safety" section, CHANGELOG, ROADMAP.
 - Closed issue #4 (English NSIS installer): already done in PR #7. Opened a
-  replacement good first issue (corrupted-ZIP verify test).
+  replacement good first issue #10 (corrupted-ZIP verify test). PR #9.
 - Local verification (Linux container): fmt, clippy -D warnings, 14 tests
   (also LC_ALL=C). cargo-deny not installed locally (dependencies unchanged;
   CI runs it).
