@@ -6,6 +6,15 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- RPM package for Fedora and compatible distributions
+  (`packaging/build-rpm.sh`). A new CI job builds it in a `fedora:43`
+  container, runs the test suite there (also in a non-UTF-8 locale), installs
+  the package, starts the program once on a virtual display (Xvfb) and
+  removes it (`packaging/test-rpm.sh`). Not yet verified on real Fedora
+  desktops; the package is not signed.
+
 ### Security
 
 - Decompression-bomb limits during extraction: ProZipHL stops with an error

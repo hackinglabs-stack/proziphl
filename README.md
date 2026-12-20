@@ -72,7 +72,8 @@ Multi-volume archives and self-extracting archives are not supported yet.
 | Platform | Status |
 | --- | --- |
 | Linux x86_64 (Debian/Ubuntu family) | Builds and unit tests pass in CI (`ubuntu-latest`); a `.deb` package is built in CI. GUI not yet verified on real machines for every distribution. |
-| Fedora, Arch Linux, other distributions | Not verified yet. Building from source should work with libarchive installed. |
+| Fedora (and RPM-based distributions) | Unit tests pass in CI in a `fedora:43` container (libarchive 3.8); an `.rpm` package is built there, installed, started once on a virtual display (Xvfb) and removed. Not yet verified on real Fedora desktops; other RPM distributions (openSUSE, RHEL clones) not tested. |
+| Arch Linux, other distributions | Not verified yet. Building from source should work with libarchive installed. |
 | Windows 10/11 x64 | Built and tested in CI on `windows-latest` (Windows Server): tests, NSIS installer, portable ZIP, silent install, one start of the program and uninstall. **Not yet verified on real Windows 10 or 11 machines.** See [docs/install-windows.md](docs/install-windows.md). |
 | macOS, Windows ARM64 | Not supported yet. |
 
@@ -86,6 +87,18 @@ install it:
 ```bash
 sudo apt install ./proziphl_1.0.1_amd64.deb
 ```
+
+## Installation (Fedora)
+
+The `.rpm` package is built by CI and will be attached from the next release
+onwards (`proziphl-<version>-1.x86_64.rpm`; release 1.0.1 has none). Install
+it with:
+
+```bash
+sudo dnf install ./proziphl-<version>-1.x86_64.rpm
+```
+
+It is not signed, so `dnf` installs it as a local file without a GPG check.
 
 ## Installation (Windows 10/11)
 
@@ -111,6 +124,14 @@ To build the `.deb` package (written to `dist/`):
 
 ```bash
 packaging/build-deb.sh
+```
+
+To build the `.rpm` package on Fedora (needs `rpm-build` as well;
+`packaging/test-rpm.sh` then installs, starts and removes it and is meant
+for a disposable machine or container):
+
+```bash
+packaging/build-rpm.sh
 ```
 
 For Windows, `packaging/build-windows.sh` builds the installer and the
