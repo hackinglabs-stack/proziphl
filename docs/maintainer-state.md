@@ -3,7 +3,7 @@
 Persistent state of the autonomous maintainer runs (read at the start of each
 run, updated with each run's pull request). Newest entries first in each list.
 
-## Current status (2026-12-19)
+## Current status (2026-12-20)
 
 - Version on `main`: 1.0.1. Release `v1.0.1` (2026-12-18): `.deb`, Windows
   installer `ProZipHL-1.0.1-Setup-Windows-x64.exe` and portable ZIP, all built
@@ -16,13 +16,36 @@ run, updated with each run's pull request). Newest entries first in each list.
 - CI: `.github/workflows/ci.yml` (Linux tests, MSRV, cargo-deny, .deb build +
   install/remove), and a `windows-latest` job (MSYS2 MINGW64, GNU toolchain:
   Clippy, tests, NSIS installer + portable ZIP, silent install/start/uninstall).
-  Windows not yet verified on real Windows 10/11 machines.
+  Windows not yet verified on real Windows 10/11 machines. A `fedora:43`
+  container job (tests, `.rpm` build, install, Xvfb start, remove) was added
+  in run 5 (PR pending at the time of writing; see run log).
 - Branch protection on `main`: none (reported to the owner).
-- Open PRs from others: none. Open issues from others: none.
+- Open PRs from others: #11 by @vashisht-k (test-only, corrupted ZIP/7Z
+  verify test, closes #10): approved, local checks pass; first-time
+  contributor CI run waits for the owner's "Approve and run workflows".
+  Merge as soon as CI on 5128a2a (or a later head) is green, then do the
+  post-merge steps (CHANGELOG "by @vashisht-k", README Contributors, thanks).
+- Open issues from others: none.
 - Extraction has decompression-bomb limits (`archive::Limits`: 1 TiB total,
   10,000:1 ratio after 1 GiB, 1,000,000 entries), not yet adjustable in the UI.
 
 ## Run log
+
+### 2026-12-20 — run 5 (RPM package for Fedora)
+
+- PR #11 (@vashisht-k, first contribution): full diff read (only a test in
+  `src/archive.rs`); fmt, clippy -D warnings, tests and LC_ALL=C tests pass
+  locally (15 tests); confirmed both archives fail in decompression (the
+  flipped byte lands in the payload). Review APPROVE posted. Not merged:
+  CI run 50460907038 is `action_required` (first-time contributor).
+  Non-blocking point (payload offset ignores the 24-byte ZIP extra field)
+  became good first issue #12.
+- Roadmap: `packaging/build-rpm.sh` + `packaging/test-rpm.sh` and a Fedora 43
+  CI job. Verified locally in a `fedora:43` Docker container (rustc 1.100
+  from Fedora, libarchive 3.8.4): 14 tests (also LC_ALL=C), RPM built,
+  installed with dnf, GUI kept running 5 s under Xvfb, removed. Docs
+  (README/README.it platform table + install, CHANGELOG, ROADMAP).
+- libarchive-dev was missing in this container; installed with apt.
 
 ### 2026-12-19 — run 4 (decompression-bomb limits)
 
@@ -98,10 +121,11 @@ run, updated with each run's pull request). Newest entries first in each list.
 
 ## Next steps
 
+0. Merge PR #11 once its CI is green (owner must approve the run first).
 1. Windows: check the first `windows-latest` CI runs; ask testers to verify
    on real Windows 10/11; then publish the Windows files with a release.
 2. Decompression limits: free-disk-space check and UI settings.
 3. Format tests (TAR family, single streams) - see good first issue #5.
-4. Linux packages: AppImage / RPM / PKGBUILD in CI.
+4. Linux packages: AppImage / PKGBUILD in CI (RPM done in run 5).
 5. UCS Labs / ArtCraft analysis in `docs/ucs-labs-artcraft.md`.
 6. Keep >= 4 open, unassigned "good first issue" issues.

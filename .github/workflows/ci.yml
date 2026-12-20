@@ -106,6 +106,37 @@ jobs:
           path: dist/*.deb
           if-no-files-found: error
 
+  fedora:
+    name: Fedora 43 (tests, RPM build, install, start, remove)
+    # A Fedora container on an Ubuntu runner: real Fedora userland and
+    # libarchive, but not a desktop machine.
+    runs-on: ubuntu-latest
+    container: fedora:43
+    steps:
+      - name: Install system dependencies
+        run: >-
+          dnf -y install git cargo rust gcc libarchive-devel python3 rpm-build
+          xorg-x11-server-Xvfb mesa-dri-drivers
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: Swatinem/rust-cache@v2
+      - name: Tests
+        run: cargo test --locked
+      - name: Tests in a non-UTF-8 locale
+        run: LC_ALL=C LANG=C cargo test --locked
+      - name: Build .rpm
+        env:
+          CARGO_NET_OFFLINE: "false"
+        run: packaging/build-rpm.sh
+      - name: Install, start and remove the package
+        run: packaging/test-rpm.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proziphl-rpm
+          path: dist/*.rpm
+          if-no-files-found: error
+
   windows:
     name: Windows (tests, installer, portable ZIP)
     # windows-latest is Windows Server, not Windows 10/11: this job proves the

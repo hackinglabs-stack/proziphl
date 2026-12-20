@@ -76,7 +76,8 @@ Archivi multivolume e autoestraenti non sono ancora supportati.
 | Piattaforma | Stato |
 | --- | --- |
 | Linux x86_64 (famiglia Debian/Ubuntu) | Compilazione e test unitari superati nella CI (`ubuntu-latest`); il pacchetto `.deb` viene generato dalla CI. Interfaccia non ancora verificata su macchine reali per ogni distribuzione. |
-| Fedora, Arch Linux, altre distribuzioni | Non ancora verificate. La compilazione dai sorgenti dovrebbe funzionare con libarchive installata. |
+| Fedora (e distribuzioni basate su RPM) | Test unitari superati nella CI in un container `fedora:43` (libarchive 3.8); lì viene generato il pacchetto `.rpm`, installato, avviato una volta su un display virtuale (Xvfb) e rimosso. Non ancora verificato su desktop Fedora reali; altre distribuzioni RPM (openSUSE, cloni di RHEL) non testate. |
+| Arch Linux, altre distribuzioni | Non ancora verificate. La compilazione dai sorgenti dovrebbe funzionare con libarchive installata. |
 | Windows 10/11 x64 | Compilazione e test nella CI su `windows-latest` (Windows Server): test, installer NSIS, ZIP portable, installazione silenziosa, un avvio del programma e disinstallazione. **Non ancora verificato su macchine reali con Windows 10 o 11.** Vedi [docs/install-windows.it.md](docs/install-windows.it.md). |
 | macOS, Windows ARM64 | Non ancora supportati. |
 
@@ -90,6 +91,18 @@ installalo:
 ```bash
 sudo apt install ./proziphl_1.0.1_amd64.deb
 ```
+
+## Installazione (Fedora)
+
+Il pacchetto `.rpm` viene generato dalla CI e sarà allegato a partire dalla
+prossima release (`proziphl-<versione>-1.x86_64.rpm`; la release 1.0.1 non lo
+include). Si installa con:
+
+```bash
+sudo dnf install ./proziphl-<versione>-1.x86_64.rpm
+```
+
+Non è firmato, quindi `dnf` lo installa come file locale senza verifica GPG.
 
 ## Installazione (Windows 10/11)
 
@@ -115,6 +128,14 @@ Per creare il pacchetto `.deb` (scritto in `dist/`):
 
 ```bash
 packaging/build-deb.sh
+```
+
+Per creare il pacchetto `.rpm` su Fedora (serve anche `rpm-build`;
+`packaging/test-rpm.sh` poi lo installa, lo avvia e lo rimuove ed è pensato
+per una macchina o un container usa e getta):
+
+```bash
+packaging/build-rpm.sh
 ```
 
 Per Windows, `packaging/build-windows.sh` crea l'installer e lo ZIP portable
