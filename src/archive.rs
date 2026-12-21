@@ -98,9 +98,16 @@ pub struct Limits {
     /// ...enforced only once more than this many bytes have been written, so
     /// that small, highly compressible archives are never rejected.
     pub ratio_grace_bytes: u64,
+    /// Free space, in bytes, that extraction always leaves on the destination
+    /// volume. Checked before each file (against its declared size) and
+    /// periodically while writing (against the space actually left).
+    pub min_free_bytes: u64,
 }
 
 pub const DEFAULT_MAX_ENTRIES: usize = 1_000_000;
+pub const DEFAULT_MIN_FREE_BYTES: u64 = 256 << 20;
+/// How many bytes may be written between two free-space checks.
+const SPACE_CHECK_INTERVAL: u64 = 32 << 20;
 
 impl Default for Limits {
     fn default() -> Self {
@@ -109,6 +116,7 @@ impl Default for Limits {
             max_total_bytes: 1 << 40,
             max_ratio: 10_000,
             ratio_grace_bytes: 1 << 30,
+            min_free_bytes: DEFAULT_MIN_FREE_BYTES,
         }
     }
 }
@@ -119,6 +127,12 @@ struct Budget {
     limits: Limits,
     archive_bytes: u64,
     written: u64,
+    /// Directory whose volume receives the extracted files.
+    root: PathBuf,
+    /// Reports the free space of a volume; [`available_space`] outside tests.
+    probe: fn(&Path) -> Option<u64>,
+    /// Bytes written since the last free-space check.
+    unchecked: u64,
 }
 
 impl Budget {
@@ -139,8 +153,87 @@ impl Budget {
                 self.limits.max_ratio
             )));
         }
+        self.unchecked = self.unchecked.saturating_add(bytes);
+        if self.unchecked >= SPACE_CHECK_INTERVAL {
+            self.ensure_space(0)?;
+        }
         Ok(())
     }
+
+    /// Fails if writing `upcoming` more bytes would leave less than
+    /// [`Limits::min_free_bytes`] free on the destination volume. When the
+    /// free space cannot be determined the check is skipped.
+    fn ensure_space(&mut self, upcoming: u64) -> Result<()> {
+        self.unchecked = 0;
+        match (self.probe)(&self.root) {
+            Some(available) => check_space(available, upcoming, self.limits.min_free_bytes),
+            None => Ok(()),
+        }
+    }
+}
+
+fn check_space(available: u64, upcoming: u64, reserve: u64) -> Result<()> {
+    if available.saturating_sub(upcoming) >= reserve && available >= upcoming {
+        return Ok(());
+    }
+    Err(io::Error::new(
+        io::ErrorKind::StorageFull,
+        format!(
+            "Estrazione interrotta: spazio su disco insufficiente \
+             (liberi {} MiB, da scrivere {} MiB, riserva {} MiB).",
+            available >> 20,
+            upcoming.div_ceil(1 << 20),
+            reserve.div_ceil(1 << 20)
+        ),
+    ))
+}
+
+/// Free space available to the current user on the volume holding `path`,
+/// or `None` when the platform does not report it.
+#[cfg(unix)]
+pub fn available_space(path: &Path) -> Option<u64> {
+    let path = native_path(path).ok()?;
+    let mut stats = std::mem::MaybeUninit::<libc::statvfs>::uninit();
+    // SAFETY: `path` is NUL-terminated and `stats` is a valid out pointer.
+    if unsafe { libc::statvfs(path.as_ptr(), stats.as_mut_ptr()) } != 0 {
+        return None;
+    }
+    // SAFETY: statvfs returned 0, so it initialised `stats`.
+    let stats = unsafe { stats.assume_init() };
+    #[allow(clippy::useless_conversion)]
+    let (blocks, size) = (u64::from(stats.f_bavail), u64::from(stats.f_frsize));
+    Some(blocks.saturating_mul(size))
+}
+
+#[cfg(windows)]
+pub fn available_space(path: &Path) -> Option<u64> {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetDiskFreeSpaceExW(
+            directory: *const u16,
+            available: *mut u64,
+            total: *mut u64,
+            free: *mut u64,
+        ) -> i32;
+    }
+    let path = native_path(path).ok()?;
+    let mut available = 0u64;
+    // SAFETY: `path` is NUL-terminated UTF-16; null pointers are allowed for
+    // the totals we do not need.
+    let done = unsafe {
+        GetDiskFreeSpaceExW(
+            path.as_ptr(),
+            &mut available,
+            ptr::null_mut(),
+            ptr::null_mut(),
+        )
+    };
+    (done != 0).then_some(available)
+}
+
+#[cfg(not(any(unix, windows)))]
+pub fn available_space(_path: &Path) -> Option<u64> {
+    None
 }
 
 fn limit_exceeded(message: String) -> io::Error {
@@ -705,9 +798,13 @@ pub fn extract(
         limits: options.limits,
         archive_bytes: fs::metadata(&source)?.len(),
         written: 0,
+        root: PathBuf::new(),
+        probe: available_space,
+        unchecked: 0,
     };
     let mut buffer = vec![0; BLOCK];
     let mut root = fs::canonicalize(&options.destination)?;
+    budget.root.clone_from(&root);
     if options.subfolder {
         let stem = path.file_stem().unwrap_or_default().to_string_lossy();
         let folder = safe_relative(&stem).filter(|p| p.components().count() == 1);
@@ -760,6 +857,7 @@ pub fn extract(
         let parent = output
             .parent()
             .ok_or_else(|| invalid("Destinazione non valida."))?;
+        budget.ensure_space(item.bytes)?;
         let (staging, mut file) = Staging::new(parent)?;
         loop {
             let bytes = reader.read_chunk(&mut buffer)?;
@@ -1330,6 +1428,74 @@ mod tests {
         assert!(!destination.join("3.txt").exists());
         options.limits.max_entries = 3;
         assert_eq!(extract(&archive, "", None, &options).unwrap().written, 3);
+    }
+
+    #[test]
+    fn free_space_is_reported_for_existing_directories() {
+        let scratch = Scratch::new("space");
+        if cfg!(any(unix, windows)) {
+            assert!(available_space(&scratch.0).is_some_and(|bytes| bytes > 0));
+        }
+        assert_eq!(available_space(&scratch.0.join("missing")), None);
+    }
+
+    #[test]
+    fn space_check_keeps_the_reserve_free() {
+        const MIB: u64 = 1 << 20;
+        assert!(check_space(100 * MIB, 50 * MIB, 50 * MIB).is_ok());
+        assert!(check_space(100 * MIB, 0, 0).is_ok());
+        let error = check_space(100 * MIB, 51 * MIB, 50 * MIB).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::StorageFull);
+        // A declared size larger than the free space fails even with no reserve.
+        assert!(check_space(10 * MIB, 11 * MIB, 0).is_err());
+        assert!(check_space(10 * MIB, u64::MAX, 0).is_err());
+    }
+
+    #[test]
+    fn extraction_stops_before_eating_the_free_space_reserve() {
+        let scratch = Scratch::new("reserve");
+        let archive = scratch.0.join("a.zip");
+        hostile_zip(&archive, &[("a.txt", "hello")]);
+        let destination = scratch.0.join("out");
+        fs::create_dir(&destination).unwrap();
+        let mut options = options(&destination, Conflict::Replace);
+        options.limits.min_free_bytes = u64::MAX;
+        let result = extract(&archive, "", None, &options);
+        if available_space(&destination).is_some() {
+            assert_eq!(result.unwrap_err().kind(), io::ErrorKind::StorageFull);
+            assert!(!destination.join("a.txt").exists());
+            assert!(leftover_staging_files(&destination).is_empty());
+        }
+        options.limits.min_free_bytes = 0;
+        assert_eq!(extract(&archive, "", None, &options).unwrap().written, 1);
+    }
+
+    #[test]
+    fn free_space_is_rechecked_while_writing() {
+        static FREE: AtomicU64 = AtomicU64::new(0);
+        fn probe(_: &Path) -> Option<u64> {
+            Some(FREE.load(Ordering::SeqCst))
+        }
+        let mut budget = Budget {
+            limits: Limits {
+                min_free_bytes: 100,
+                ..Limits::default()
+            },
+            archive_bytes: u64::MAX,
+            written: 0,
+            root: PathBuf::new(),
+            probe,
+            unchecked: 0,
+        };
+        FREE.store(1 << 40, Ordering::SeqCst);
+        budget.ensure_space(1 << 20).unwrap();
+        budget.charge(SPACE_CHECK_INTERVAL - 1).unwrap();
+        // The disk fills up (e.g. another program writes to it) mid-file.
+        FREE.store(99, Ordering::SeqCst);
+        // Not checked yet: the interval has not elapsed.
+        budget.charge(0).unwrap();
+        let error = budget.charge(1).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::StorageFull);
     }
 
     /// Builds a single-member gzip stream using one stored deflate block.

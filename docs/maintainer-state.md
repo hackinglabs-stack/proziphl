@@ -3,7 +3,7 @@
 Persistent state of the autonomous maintainer runs (read at the start of each
 run, updated with each run's pull request). Newest entries first in each list.
 
-## Current status (2026-12-20)
+## Current status (2026-12-21)
 
 - Version on `main`: 1.0.1. Release `v1.0.1` (2026-12-18): `.deb`, Windows
   installer `ProZipHL-1.0.1-Setup-Windows-x64.exe` and portable ZIP, all built
@@ -18,18 +18,33 @@ run, updated with each run's pull request). Newest entries first in each list.
   Clippy, tests, NSIS installer + portable ZIP, silent install/start/uninstall).
   Windows not yet verified on real Windows 10/11 machines. A `fedora:43`
   container job (tests, `.rpm` build, install, Xvfb start, remove) was added
-  in run 5 (PR pending at the time of writing; see run log).
+  in run 5 (PR #13, merged; CI on `main` 3f1cc39 green on all 6 jobs).
 - Branch protection on `main`: none (reported to the owner).
 - Open PRs from others: #11 by @vashisht-k (test-only, corrupted ZIP/7Z
   verify test, closes #10): approved, local checks pass; first-time
-  contributor CI run waits for the owner's "Approve and run workflows".
+  contributor CI run waits for the owner's "Approve and run workflows"
+  (still `action_required` on 2026-12-21, no new activity).
   Merge as soon as CI on 5128a2a (or a later head) is green, then do the
   post-merge steps (CHANGELOG "by @vashisht-k", README Contributors, thanks).
 - Open issues from others: none.
 - Extraction has decompression-bomb limits (`archive::Limits`: 1 TiB total,
-  10,000:1 ratio after 1 GiB, 1,000,000 entries), not yet adjustable in the UI.
+  10,000:1 ratio after 1 GiB, 1,000,000 entries) and a 256 MiB free-space
+  reserve (run 6), not yet adjustable in the UI.
 
 ## Run log
+
+### 2026-12-21 — run 6 (free-disk-space reserve)
+
+- PR #11: no change; CI run 50460907038 still `action_required` (owner must
+  press "Approve and run workflows"). Not merged. No new issues or comments.
+- Roadmap: `Limits::min_free_bytes` (default 256 MiB), checked before each
+  file against its declared size and every 32 MiB written against the space
+  actually left (`statvfs` via `libc` on Unix, `GetDiskFreeSpaceExW` on
+  Windows). 4 new tests (18 total). `libc` added as a direct Unix dependency
+  (already in Cargo.lock transitively; MIT OR Apache-2.0).
+- Local verification (Linux container): fmt, clippy -D warnings (Linux and
+  `x86_64-pc-windows-gnu`), 18 tests (also LC_ALL=C), cargo-deny 0.22.3
+  (advisories, bans, licences, sources ok). Windows path not run locally.
 
 ### 2026-12-20 — run 5 (RPM package for Fedora)
 
@@ -124,7 +139,7 @@ run, updated with each run's pull request). Newest entries first in each list.
 0. Merge PR #11 once its CI is green (owner must approve the run first).
 1. Windows: check the first `windows-latest` CI runs; ask testers to verify
    on real Windows 10/11; then publish the Windows files with a release.
-2. Decompression limits: free-disk-space check and UI settings.
+2. Decompression limits: UI settings (free-space reserve done in run 6).
 3. Format tests (TAR family, single streams) - see good first issue #5.
 4. Linux packages: AppImage / PKGBUILD in CI (RPM done in run 5).
 5. UCS Labs / ArtCraft analysis in `docs/ucs-labs-artcraft.md`.

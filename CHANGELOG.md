@@ -17,6 +17,13 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- Free-disk-space reserve during extraction: ProZipHL keeps at least 256 MiB
+  free on the destination volume. It checks each file's declared size before
+  writing it and re-checks the space actually left every 32 MiB written, then
+  stops with a "disk full" error and removes the partially written file.
+  Uses `statvfs` on Unix and `GetDiskFreeSpaceExW` on Windows; adds `libc`
+  (MIT OR Apache-2.0, already a transitive dependency) as a direct Unix
+  dependency. Covered by new tests.
 - Decompression-bomb limits during extraction: ProZipHL stops with an error
   (and removes the partially written file) when an extraction would write more
   than 1 TiB, when the bytes written exceed 10,000 times the archive size

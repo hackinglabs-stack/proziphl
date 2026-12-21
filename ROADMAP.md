@@ -27,8 +27,9 @@ cross-platform support and safety.
    NSIS is kept because it is already in place, supports per-user installs
    without admin rights and can be built on Linux and Windows.
 3. **Decompression-bomb limits**: done in the code (total size, compression
-   ratio and entry count, with tests). Still to do: make them adjustable from
-   the interface and check free disk space before extracting.
+   ratio and entry count, with tests), plus a free-disk-space reserve
+   (256 MiB, checked before each file and every 32 MiB written). Still to do:
+   make them adjustable from the interface.
 4. **Format tests** for TAR, TAR.GZ/XZ/ZST, single-stream GZ/XZ/BZ2, ISO and
    RAR (read-only) using small fixtures.
 5. **Linux packages**: RPM (Fedora) is done: built in CI in a Fedora 43

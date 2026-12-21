@@ -53,8 +53,15 @@ CI):
   attivo dopo il primo GiB) o se l'archivio contiene più di 1.000.000 di voci.
   Le dimensioni sono contate sui dati realmente decompressi, non su quelle
   dichiarate nell'archivio. I file completati prima dell'arresto restano.
-  I limiti non sono ancora modificabili dall'interfaccia e lo spazio libero su
-  disco non viene controllato in anticipo.
+  I limiti non sono ancora modificabili dall'interfaccia;
+- **spazio libero su disco**: l'estrazione lascia sempre almeno 256 MiB liberi
+  sull'unità di destinazione. Prima di ogni file ProZipHL controlla che la sua
+  dimensione dichiarata ci stia e, durante la scrittura, ricontrolla lo spazio
+  realmente rimasto ogni 32 MiB (così vengono intercettate anche dimensioni
+  falsificate o altri programmi che riempiono il disco). Se lo spazio finisce
+  si ferma con un errore ed elimina il file scritto a metà. Implementato su
+  Linux/Unix e Windows; il codice per Windows è compilato e testato solo dalla
+  CI, non ancora su macchine reali Windows 10/11.
 
 ## Formati supportati
 
