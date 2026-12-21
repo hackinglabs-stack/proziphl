@@ -115,9 +115,13 @@ run, updated with each run's pull request). Newest entries first in each list.
 
 ## UCS Labs / ArtCraft proposal
 
-- Status: NOT published. Analysis not started yet (planned for a next run).
-  This session's GitHub access is scoped to this repository only, so posting
-  on UCS Labs repositories may require the owner to post the text manually.
+- 2026-12-21 (run 6): analysis written in `docs/ucs-labs-artcraft.md`
+  (no archive manager app in the Craft suite; craft-libs has craft-zip/tar/
+  gzip; main gaps: libarchive FFI vs "safe Rust only", egui 0.33 vs 0.36,
+  MIT vs MIT OR Apache-2.0). No GitHub Discussions in either organisation;
+  closest channel: an issue in storytold/craft-anything (or their Discord).
+- Status: NOT published. This session cannot write outside this repository;
+  the draft text is in the doc for the owner to post once (owner decision).
 
 ## Next steps
 
@@ -127,5 +131,6 @@ run, updated with each run's pull request). Newest entries first in each list.
 2. Decompression limits: free-disk-space check and UI settings.
 3. Format tests (TAR family, single streams) - see good first issue #5.
 4. Linux packages: AppImage / PKGBUILD in CI (RPM done in run 5).
-5. UCS Labs / ArtCraft analysis in `docs/ucs-labs-artcraft.md`.
+5. UCS Labs / ArtCraft: analysis done; wait for the owner to post (or not).
+   Then monitor replies; at most one reminder after 30 days of silence.
 6. Keep >= 4 open, unassigned "good first issue" issues.
