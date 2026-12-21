@@ -50,7 +50,14 @@ Each protection below is covered by automated tests (run on Linux and in CI):
   or when the archive has more than 1,000,000 entries. Sizes are counted on
   the data actually decompressed, not on the sizes declared in the archive.
   Files completed before the stop are kept. The limits are not configurable
-  from the interface yet, and free disk space is not checked in advance.
+  from the interface yet;
+- **free disk space**: extraction always leaves at least 256 MiB free on the
+  destination drive. Before each file ProZipHL checks that its declared size
+  fits, and while writing it re-checks the space actually left every 32 MiB
+  (so a forged size or another program filling the disk is also caught).
+  When the space runs out it stops with an error and removes the partially
+  written file. Implemented on Linux/Unix and Windows; the Windows code path
+  is compiled and tested by CI only, not yet on real Windows 10/11 machines.
 
 ## Format support
 
