@@ -35,12 +35,16 @@ run, updated with each run's pull request). Newest entries first in each list.
 
 ### 2026-12-21 — run 6 (free-disk-space reserve)
 
+- PR #15: `docs/ucs-labs-artcraft.md` (UCS Labs / Craft analysis, draft
+  proposal for the owner; nothing posted outside this repository).
+
 - PR #11: no change; CI run 50460907038 still `action_required` (owner must
   press "Approve and run workflows"). Not merged. No new issues or comments.
 - Roadmap: `Limits::min_free_bytes` (default 256 MiB), checked before each
   file against its declared size and every 32 MiB written against the space
   actually left (`statvfs` via `libc` on Unix, `GetDiskFreeSpaceExW` on
-  Windows). 4 new tests (18 total). `libc` added as a direct Unix dependency
+  Windows). 4 new tests (18 total). PR #14, merged (squash 725b489) after
+  CI on its head was green on all 6 jobs (incl. `windows-latest` tests). `libc` added as a direct Unix dependency
   (already in Cargo.lock transitively; MIT OR Apache-2.0).
 - Local verification (Linux container): fmt, clippy -D warnings (Linux and
   `x86_64-pc-windows-gnu`), 18 tests (also LC_ALL=C), cargo-deny 0.22.3
@@ -130,9 +134,13 @@ run, updated with each run's pull request). Newest entries first in each list.
 
 ## UCS Labs / ArtCraft proposal
 
-- Status: NOT published. Analysis not started yet (planned for a next run).
-  This session's GitHub access is scoped to this repository only, so posting
-  on UCS Labs repositories may require the owner to post the text manually.
+- 2026-12-21 (run 6): analysis written in `docs/ucs-labs-artcraft.md`
+  (no archive manager app in the Craft suite; craft-libs has craft-zip/tar/
+  gzip; main gaps: libarchive FFI vs "safe Rust only", egui 0.33 vs 0.36,
+  MIT vs MIT OR Apache-2.0). No GitHub Discussions in either organisation;
+  closest channel: an issue in storytold/craft-anything (or their Discord).
+- Status: NOT published. This session cannot write outside this repository;
+  the draft text is in the doc for the owner to post once (owner decision).
 
 ## Next steps
 
@@ -142,5 +150,6 @@ run, updated with each run's pull request). Newest entries first in each list.
 2. Decompression limits: UI settings (free-space reserve done in run 6).
 3. Format tests (TAR family, single streams) - see good first issue #5.
 4. Linux packages: AppImage / PKGBUILD in CI (RPM done in run 5).
-5. UCS Labs / ArtCraft analysis in `docs/ucs-labs-artcraft.md`.
+5. UCS Labs / ArtCraft: analysis done; wait for the owner to post (or not).
+   Then monitor replies; at most one reminder after 30 days of silence.
 6. Keep >= 4 open, unassigned "good first issue" issues.
