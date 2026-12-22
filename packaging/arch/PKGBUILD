@@ -1,0 +1,67 @@
+# Maintainer: Hacking Labs APS <https://github.com/hackinglabs-stack>
+#
+# PKGBUILD for Arch Linux and derivatives, written for a future AUR
+# submission. It builds the tagged release from source. See README.md in this
+# directory for how CI builds it from a checkout and how to update it.
+
+pkgname=proziphl
+pkgver=1.0.1
+pkgrel=1
+pkgdesc='Desktop archive manager for local files'
+arch=('x86_64')
+url='https://github.com/hackinglabs-stack/proziphl'
+license=('MIT')
+# libarchive, glibc and libgcc are linked; the windowing and OpenGL
+# libraries are loaded at run time with dlopen.
+depends=(
+  'libgcc'
+  'glibc'
+  'hicolor-icon-theme'
+  'libarchive'
+  'libgl'
+  'libx11'
+  'libxcursor'
+  'libxi'
+  'libxkbcommon-x11'
+  'libxrandr'
+  'wayland'
+)
+makedepends=('cargo' 'python')
+optdepends=(
+  'xdg-desktop-portal: native file dialogs (with a backend such as xdg-desktop-portal-gtk or -kde)'
+  'zenity: file dialogs without a desktop portal'
+)
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('2a5cc3ca07041566ef96174d15ef0de5a236deae33d2521d1572300299075cd2')
+
+prepare() {
+  cd "$pkgname-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable
+  # All platforms: notices.py reads the metadata of the whole lock file.
+  cargo fetch --locked
+}
+
+build() {
+  cd "$pkgname-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo build --frozen --release
+}
+
+check() {
+  cd "$pkgname-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo test --frozen --release
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_NET_OFFLINE=true
+  install -Dm755 target/release/proziphl "$pkgdir/usr/bin/proziphl"
+  install -Dm644 packaging/proziphl.desktop "$pkgdir/usr/share/applications/proziphl.desktop"
+  install -Dm644 packaging/proziphl.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/proziphl.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  python packaging/notices.py "$CARCH-unknown-linux-gnu" "$pkgdir/usr/share/licenses/$pkgname/third-party"
+}

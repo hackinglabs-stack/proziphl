@@ -32,10 +32,11 @@ cross-platform support and safety.
    make them adjustable from the interface.
 4. **Format tests** for TAR, TAR.GZ/XZ/ZST, single-stream GZ/XZ/BZ2, ISO and
    RAR (read-only) using small fixtures.
-5. **Linux packages**: RPM (Fedora) is done: built in CI in a Fedora 43
-   container and smoke-tested there (install, start on a virtual display,
-   remove). Still to do: AppImage, PKGBUILD (Arch/AUR) and Flatpak, each
-   built in CI and smoke-tested where possible.
+5. **Linux packages**: RPM (Fedora) and PKGBUILD (Arch Linux) are done:
+   each is built in CI in a Fedora 43 / Arch Linux container and
+   smoke-tested there (install, start on a virtual display, remove). The
+   AUR submission needs an AUR account (owner decision). Still to do:
+   AppImage and Flatpak, each built in CI and smoke-tested where possible.
 
 ## Later (1.1+)
 

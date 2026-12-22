@@ -8,6 +8,16 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Arch Linux package: `packaging/arch/PKGBUILD` (with `.SRCINFO`, ready for a
+  future AUR submission) builds the tagged release from source and runs the
+  test suite in `check()`. `packaging/build-arch.sh` builds the same PKGBUILD
+  from the current checkout; a new CI job does so in an
+  `archlinux:base-devel` container, installs the package with `pacman`,
+  starts the program once on a virtual display (Xvfb) and removes it
+  (`packaging/test-arch.sh`). Not yet verified on real Arch desktops; not
+  published in the AUR.
+- Test that *Verify* reports corrupted ZIP and 7Z archives, by @vashisht-k
+  in [#11](https://github.com/hackinglabs-stack/proziphl/pull/11).
 - RPM package for Fedora and compatible distributions
   (`packaging/build-rpm.sh`). A new CI job builds it in a `fedora:43`
   container, runs the test suite there (also in a non-UTF-8 locale), installs
