@@ -1538,4 +1538,46 @@ mod tests {
         assert_eq!(extract(&archive, "", None, &options).unwrap().written, 1);
         assert_eq!(fs::read(destination.join("data")).unwrap(), vec![7; 4096]);
     }
+
+    #[test]
+    fn verify_reports_corrupted_zip_and_seven_zip_archives() {
+        let scratch = Scratch::new("corrupt");
+
+        let zip_path = scratch.0.join("intact.zip");
+        let payload: String = (0..4096)
+            .map(|i| char::from(b'a' + ((i * 7 + (i >> 3)) % 26) as u8))
+            .collect();
+        hostile_zip(&zip_path, &[("payload.txt", &payload)]);
+        assert_eq!(verify(&zip_path, "").unwrap(), 1);
+
+        let mut zip_bytes = fs::read(&zip_path).unwrap();
+        let data_start = 30 + "payload.txt".len();
+        let cd_start = zip_bytes
+            .windows(4)
+            .position(|w| w == b"PK\x01\x02")
+            .unwrap();
+        let zip_mid = (data_start + cd_start) / 2;
+        zip_bytes[zip_mid] ^= 0xff;
+        fs::write(&zip_path, &zip_bytes).unwrap();
+        assert!(verify(&zip_path, "").is_err());
+
+        let input = scratch.0.join("payload.txt");
+        fs::write(&input, &payload).unwrap();
+        let seven_z_path = scratch.0.join("intact.7z");
+        create(
+            std::slice::from_ref(&input),
+            &seven_z_path,
+            Format::SevenZip,
+            5,
+            "",
+        )
+        .unwrap();
+        assert_eq!(verify(&seven_z_path, "").unwrap(), 1);
+
+        let mut seven_z_bytes = fs::read(&seven_z_path).unwrap();
+        let seven_z_mid = seven_z_bytes.len() / 2;
+        seven_z_bytes[seven_z_mid] ^= 0xff;
+        fs::write(&seven_z_path, &seven_z_bytes).unwrap();
+        assert!(verify(&seven_z_path, "").is_err());
+    }
 }
