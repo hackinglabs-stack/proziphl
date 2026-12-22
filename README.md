@@ -80,7 +80,8 @@ Multi-volume archives and self-extracting archives are not supported yet.
 | --- | --- |
 | Linux x86_64 (Debian/Ubuntu family) | Builds and unit tests pass in CI (`ubuntu-latest`); a `.deb` package is built in CI. GUI not yet verified on real machines for every distribution. |
 | Fedora (and RPM-based distributions) | Unit tests pass in CI in a `fedora:43` container (libarchive 3.8); an `.rpm` package is built there, installed, started once on a virtual display (Xvfb) and removed. Not yet verified on real Fedora desktops; other RPM distributions (openSUSE, RHEL clones) not tested. |
-| Arch Linux, other distributions | Not verified yet. Building from source should work with libarchive installed. |
+| Arch Linux | Unit tests pass in CI in an `archlinux:base-devel` container (run by `makepkg` in `check()`); a package is built there from `packaging/arch/PKGBUILD`, installed with `pacman`, started once on a virtual display (Xvfb) and removed. Not yet verified on real Arch desktops; not published in the AUR yet. Derivatives (Manjaro, EndeavourOS) not tested. |
+| Other distributions | Not verified yet. Building from source should work with libarchive installed. |
 | Windows 10/11 x64 | Built and tested in CI on `windows-latest` (Windows Server): tests, NSIS installer, portable ZIP, silent install, one start of the program and uninstall. **Not yet verified on real Windows 10 or 11 machines.** See [docs/install-windows.md](docs/install-windows.md). |
 | macOS, Windows ARM64 | Not supported yet. |
 
@@ -106,6 +107,18 @@ sudo dnf install ./proziphl-<version>-1.x86_64.rpm
 ```
 
 It is not signed, so `dnf` installs it as a local file without a GPG check.
+
+## Installation (Arch Linux)
+
+ProZipHL is not in the AUR yet. You can build and install the tagged release
+with the PKGBUILD in this repository (it downloads the release source from
+GitHub, checks its SHA-256 and runs the tests):
+
+```bash
+git clone https://github.com/hackinglabs-stack/proziphl.git
+cd proziphl/packaging/arch
+makepkg -si
+```
 
 ## Installation (Windows 10/11)
 
@@ -141,6 +154,15 @@ for a disposable machine or container):
 packaging/build-rpm.sh
 ```
 
+To build an Arch Linux package from the current checkout instead of the
+release (`makepkg` must run as a normal user; `packaging/test-arch.sh` then
+installs, starts and removes it as root and is meant for a disposable machine
+or container):
+
+```bash
+packaging/build-arch.sh
+```
+
 For Windows, `packaging/build-windows.sh` builds the installer and the
 portable ZIP (MSYS2 or MinGW-w64, libarchive for MinGW, NSIS); see
 [docs/install-windows.md](docs/install-windows.md#building-the-windows-packages-yourself).
@@ -155,6 +177,7 @@ are tracked in [CHANGELOG.md](CHANGELOG.md).
 ### Contributors
 
 - Hacking Labs APS — project owner and maintainer
+- [@vashisht-k](https://github.com/vashisht-k) — corrupted-archive verification test ([#11](https://github.com/hackinglabs-stack/proziphl/pull/11))
 
 ## License
 

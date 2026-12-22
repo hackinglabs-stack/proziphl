@@ -137,6 +137,35 @@ jobs:
           path: dist/*.rpm
           if-no-files-found: error
 
+  arch:
+    name: Arch Linux (PKGBUILD build with tests, install, start, remove)
+    # An Arch Linux container on an Ubuntu runner: real Arch userland and
+    # libarchive, but not a desktop machine.
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    steps:
+      - name: Install system dependencies
+        run: >-
+          pacman -Syu --noconfirm --needed git rust python libarchive libgl
+          libx11 libxcursor libxi libxkbcommon-x11 libxrandr wayland
+          hicolor-icon-theme xorg-server-xvfb mesa
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build the package (makepkg runs the test suite in check())
+        # makepkg refuses to run as root.
+        run: |
+          useradd -m builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          su builder -c "cd '$GITHUB_WORKSPACE' && packaging/build-arch.sh"
+      - name: Install, start and remove the package
+        run: packaging/test-arch.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proziphl-arch
+          path: dist/proziphl-[0-9]*.pkg.tar.zst
+          if-no-files-found: error
+
   windows:
     name: Windows (tests, installer, portable ZIP)
     # windows-latest is Windows Server, not Windows 10/11: this job proves the

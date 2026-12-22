@@ -1,0 +1,26 @@
+pkgbase = proziphl
+	pkgdesc = Desktop archive manager for local files
+	pkgver = 1.0.1
+	pkgrel = 1
+	url = https://github.com/hackinglabs-stack/proziphl
+	arch = x86_64
+	license = MIT
+	makedepends = cargo
+	makedepends = python
+	depends = libgcc
+	depends = glibc
+	depends = hicolor-icon-theme
+	depends = libarchive
+	depends = libgl
+	depends = libx11
+	depends = libxcursor
+	depends = libxi
+	depends = libxkbcommon-x11
+	depends = libxrandr
+	depends = wayland
+	optdepends = xdg-desktop-portal: native file dialogs (with a backend such as xdg-desktop-portal-gtk or -kde)
+	optdepends = zenity: file dialogs without a desktop portal
+	source = proziphl-1.0.1.tar.gz::https://github.com/hackinglabs-stack/proziphl/archive/refs/tags/v1.0.1.tar.gz
+	sha256sums = 2a5cc3ca07041566ef96174d15ef0de5a236deae33d2521d1572300299075cd2
+
+pkgname = proziphl
