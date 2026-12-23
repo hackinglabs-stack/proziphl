@@ -25,6 +25,23 @@ and the project follows [Semantic Versioning](https://semver.org/).
   removes it (`packaging/test-rpm.sh`). Not yet verified on real Fedora
   desktops; the package is not signed.
 
+### Changed
+
+- `--screenshot` (used by the automated start-up tests) now saves the image
+  but exits with an error when the window is showing an error message, so the
+  CI smoke tests catch an archive that fails to open.
+
+### Fixed
+
+- Archives with non-ASCII entry names (for example `città.txt` in a ZIP made
+  by another program) could not be opened, and 7Z archives created from the
+  window could lose such names, when ProZipHL ran on X11 in a session without
+  a UTF-8 locale (`LANG` unset or `C`, as in minimal sessions and containers).
+  winit's X11 back-end resets the C library's character locale when the window
+  is created, undoing ProZipHL's UTF-8 fallback; ProZipHL now restores it
+  after the window is created. Covered by a new test that reproduces the
+  reset in a child process.
+
 ### Security
 
 - Free-disk-space reserve during extraction: ProZipHL keeps at least 256 MiB

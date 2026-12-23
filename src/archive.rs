@@ -254,10 +254,22 @@ const LC_CTYPE: std::ffi::c_int = 2;
 /// Sets the character-classification locale that libarchive uses to convert
 /// entry names. Entry names are always exchanged with libarchive as UTF-8, so
 /// on Unix a UTF-8 `LC_CTYPE` is required: under the "C"/POSIX locale the 7Z
-/// writer silently drops non-ASCII names and the 7Z reader rejects them.
+/// writer silently drops non-ASCII names, and the 7Z and ZIP readers reject
+/// them.
+///
+/// Call it from the main thread while no archive work runs (`setlocale` is
+/// not thread-safe): once at start-up and again after the window has been
+/// created, because winit's X11 back-end resets `LC_CTYPE` from the
+/// environment (to "C" when no UTF-8 locale is configured).
 pub fn init() {
-    static INIT: Once = Once::new();
-    INIT.call_once(|| unsafe {
+    #[cfg(unix)]
+    unsafe {
+        let current = string_at(lib::setlocale(LC_CTYPE, ptr::null()));
+        if current.as_deref().is_some_and(is_utf8_locale) {
+            return;
+        }
+    }
+    unsafe {
         let chosen = string_at(lib::setlocale(LC_CTYPE, c"".as_ptr()));
         #[cfg(unix)]
         if !chosen.as_deref().is_some_and(is_utf8_locale) {
@@ -271,7 +283,13 @@ pub fn init() {
         }
         #[cfg(not(unix))]
         let _ = chosen;
-    });
+    }
+}
+
+/// Runs [`init`] once, for callers (such as the tests) that never call it.
+fn init_once() {
+    static INIT: Once = Once::new();
+    INIT.call_once(init);
 }
 
 #[cfg(any(unix, test))]
@@ -345,7 +363,7 @@ struct Reader {
 
 impl Reader {
     fn open(path: &Path, password: &str) -> Result<Self> {
-        init();
+        init_once();
         let handle = NonNull::new(unsafe { lib::archive_read_new() })
             .ok_or_else(|| invalid("Impossibile inizializzare la lettura."))?;
         let reader = Self {
@@ -483,7 +501,7 @@ struct Writer(NonNull<lib::Archive>);
 
 impl Writer {
     fn open(path: &Path, format: Format, level: u8, password: &str) -> Result<Self> {
-        init();
+        init_once();
         if format != Format::Zip && !password.is_empty() {
             return Err(invalid(
                 "La creazione con password è disponibile per gli archivi ZIP.",
@@ -1233,6 +1251,77 @@ mod tests {
             current.as_deref().is_some_and(is_utf8_locale),
             "LC_CTYPE is {current:?}"
         );
+    }
+
+    /// Regression: winit's X11 back-end resets `LC_CTYPE` from the
+    /// environment after start-up ("C" in a session without a UTF-8 locale),
+    /// which made ZIP archives with non-ASCII names unreadable in the GUI.
+    /// `init` must restore a UTF-8 locale. The test body runs in a child
+    /// process under `LC_ALL=C`, because the locale is shared by the whole
+    /// process and the other tests run in parallel.
+    #[cfg(unix)]
+    #[test]
+    fn init_restores_a_utf8_locale_after_a_reset() {
+        const CHILD: &str = "PROZIPHL_LOCALE_RESET_CHILD";
+        if std::env::var_os(CHILD).is_none() {
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "archive::tests::init_restores_a_utf8_locale_after_a_reset",
+                    "--test-threads=1",
+                    "--nocapture",
+                ])
+                .env(CHILD, "1")
+                .env("LC_ALL", "C")
+                .env("LANG", "C")
+                .output()
+                .unwrap();
+            let log = String::from_utf8_lossy(&output.stdout);
+            assert!(output.status.success(), "{log}");
+            assert!(log.contains("1 passed"), "the child ran no test: {log}");
+            return;
+        }
+
+        let scratch = Scratch::new("reset");
+        let input = scratch.0.join("perché");
+        fs::create_dir(&input).unwrap();
+        fs::write(input.join("città è.txt"), "ciao").unwrap();
+        let zip = scratch.0.join("nomi.zip");
+        let seven = scratch.0.join("nomi.7z");
+        init_once();
+        create(std::slice::from_ref(&input), &zip, Format::Zip, 5, "").unwrap();
+
+        // What winit does when it creates its X11 event loop.
+        let reset = string_at(unsafe { lib::setlocale(LC_CTYPE, c"".as_ptr()) });
+        assert!(!reset.as_deref().is_some_and(is_utf8_locale), "{reset:?}");
+
+        init();
+        let current = string_at(unsafe { lib::setlocale(LC_CTYPE, ptr::null()) });
+        assert!(
+            current.as_deref().is_some_and(is_utf8_locale),
+            "LC_CTYPE is {current:?}"
+        );
+        create(
+            std::slice::from_ref(&input),
+            &seven,
+            Format::SevenZip,
+            5,
+            "",
+        )
+        .unwrap();
+        for path in [&zip, &seven] {
+            let names: Vec<_> = list(path, "")
+                .unwrap()
+                .items
+                .into_iter()
+                .map(|item| item.name)
+                .collect();
+            assert!(
+                names.iter().any(|name| name == "perché/città è.txt"),
+                "{}: {names:?}",
+                path.display()
+            );
+        }
     }
 
     #[test]

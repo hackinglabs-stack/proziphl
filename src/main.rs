@@ -16,7 +16,11 @@ struct ScreenCapture {
 }
 
 impl ScreenCapture {
-    fn draw(&mut self, ctx: &egui::Context) {
+    /// Draws the frames, saves the screenshot and closes the window. If the
+    /// window shows an error message (`error`) when the screenshot is taken,
+    /// the image is still saved but the capture fails, so that automated
+    /// smoke tests notice that, for example, an archive did not open.
+    fn draw(&mut self, ctx: &egui::Context, error: Option<&str>) {
         self.frames = self.frames.saturating_add(1);
         if self.frames < 120 {
             ctx.request_repaint_after(Duration::from_millis(12));
@@ -52,7 +56,12 @@ impl ScreenCapture {
                         image::ColorType::Rgba8,
                         image::ImageFormat::Png,
                     )?;
-                    Ok(())
+                    match error {
+                        Some(message) => {
+                            Err(format!("La finestra mostra un errore: {message}").into())
+                        }
+                        None => Ok(()),
+                    }
                 })()
                 .map_err(|error: Box<dyn std::error::Error>| error.to_string());
                 *self.result.lock().expect("screenshot result") = Some(result);
@@ -137,6 +146,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "ProZipHL",
         options,
         Box::new(move |cc| {
+            // winit's X11 back-end has just reset LC_CTYPE from the
+            // environment; restore the UTF-8 locale libarchive needs.
+            archive::init();
             design::install(&cc.egui_ctx);
             Ok(Box::new(interface::ProZip::new(capture, initial)))
         }),
