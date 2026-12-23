@@ -3,7 +3,7 @@
 Persistent state of the autonomous maintainer runs (read at the start of each
 run, updated with each run's pull request). Newest entries first in each list.
 
-## Current status (2026-12-22)
+## Current status (2026-12-23)
 
 - Version on `main`: 1.0.1. Release `v1.0.1` (2026-12-18): `.deb`, Windows
   installer `ProZipHL-1.0.1-Setup-Windows-x64.exe` and portable ZIP, all built
@@ -23,6 +23,11 @@ run, updated with each run's pull request). Newest entries first in each list.
 - Open PRs from others: none. #11 by @vashisht-k merged in run 7
   (squash 07d24a6, closed #10).
 - Open issues from others: none.
+- AppImage (run 8): `packaging/build-appimage.sh` (Ubuntu 22.04 build,
+  linuxdeploy 1-alpha-20251107-1 + appimagetool 1.9.1 + type2-runtime
+  20251108, all pinned by SHA-256) and `packaging/test-appimage.sh`; CI jobs
+  `appimage` (ubuntu:22.04 container) and `appimage-test` (debian:12,
+  fedora:43, archlinux:latest). Bundles libarchive 3.6.0 (Ubuntu) + deps.
 - Arch Linux: `packaging/arch/PKGBUILD` (+ `.SRCINFO`) and an
   `archlinux:base-devel` CI job (run 7). Not in the AUR (owner account).
 - Extraction has decompression-bomb limits (`archive::Limits`: 1 TiB total,
@@ -30,6 +35,25 @@ run, updated with each run's pull request). Newest entries first in each list.
   reserve (run 6), not yet adjustable in the UI.
 
 ## Run log
+
+### 2026-12-23 — run 8 (X11 locale bug, AppImage)
+
+- No external PRs, issues or comments. CI on `main` (abea909) green on all
+  7 jobs.
+- Bug found by the new AppImage smoke test: winit's X11 back-end calls
+  `setlocale(LC_CTYPE, "")` when it creates its event loop, undoing the
+  C.UTF-8 fallback; with no UTF-8 `LANG`, ZIPs with non-ASCII names did not
+  open ("Nome della voce non leggibile") and the 7Z name loss of run 1 could
+  return. Fixed in PR #17 (`init()` re-checks, called again after the window
+  exists; child-process regression test verified to fail without the fix;
+  `--screenshot` now exits 1 when the window shows an error). Reproduced
+  and verified locally with the release build under Xvfb.
+- Roadmap: AppImage (PR #18, stacked on #17). Verified locally: built in an
+  ubuntu:22.04 container; `test-appimage.sh` passed in debian:12, fedora:43
+  and archlinux:latest containers (contents, bundled libarchive used, test
+  ZIP with accented names opened, window drawn, screenshot checked).
+- Local checks: fmt, clippy -D warnings (Linux only; Windows target not
+  installed in this container), 20 tests (also LC_ALL=C).
 
 ### 2026-12-22 — run 7 (PR #11 merged, Arch Linux PKGBUILD)
 
@@ -163,7 +187,9 @@ run, updated with each run's pull request). Newest entries first in each list.
    on real Windows 10/11; then publish the Windows files with a release.
 2. Decompression limits: UI settings (free-space reserve done in run 6).
 3. Format tests (TAR family, single streams) - see good first issue #5.
-4. Linux packages: AppImage, then Flatpak (RPM run 5, PKGBUILD run 7).
+4. Linux packages: Flatpak next (RPM run 5, PKGBUILD run 7, AppImage
+   run 8). Consider upgrading the RPM/Arch/deb smoke tests to open an
+   archive with `--screenshot` like the AppImage test.
    AUR publication needs the owner's AUR account.
 5. UCS Labs / ArtCraft: analysis done; wait for the owner to post (or not).
    Then monitor replies; at most one reminder after 30 days of silence.

@@ -166,6 +166,83 @@ jobs:
           path: dist/proziphl-[0-9]*.pkg.tar.zst
           if-no-files-found: error
 
+  appimage:
+    name: AppImage (build on Ubuntu 22.04)
+    # Built on an older glibc (2.35) so that the AppImage also starts on
+    # older distributions; tested on other distributions by appimage-test.
+    runs-on: ubuntu-latest
+    container: ubuntu:22.04
+    steps:
+      - name: Install system dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl file gcc git libarchive-dev libc6-dev python3
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install Rust toolchain
+        run: |
+          curl -fsSL --proto '=https' --tlsv1.2 https://sh.rustup.rs \
+            | sh -s -- -y --profile minimal --default-toolchain stable
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the AppImage
+        env:
+          CARGO_NET_OFFLINE: "false"
+        run: packaging/build-appimage.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proziphl-appimage
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+  appimage-test:
+    name: AppImage on ${{ matrix.image }} (contents, open an archive, start)
+    # Containers on an Ubuntu runner: real userlands of these distributions,
+    # but not desktop machines.
+    runs-on: ubuntu-latest
+    needs: appimage
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: debian:12
+            install: >-
+              apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y
+              --no-install-recommends python3 xvfb libgl1 libegl1 libgl1-mesa-dri
+              libx11-xcb1 libxcursor1 libxi6 libxrandr2 libxkbcommon-x11-0
+              libwayland-client0 libwayland-cursor0 libwayland-egl1
+          - image: fedora:43
+            install: >-
+              dnf -y install python3 xorg-x11-server-Xvfb mesa-dri-drivers mesa-libGL
+              mesa-libEGL libXcursor libXi libXrandr libxkbcommon-x11 libwayland-client
+              libwayland-cursor libwayland-egl
+          - image: archlinux:latest
+            install: >-
+              pacman -Syu --noconfirm --needed python xorg-server-xvfb mesa libgl
+              libx11 libxcursor libxi libxrandr libxkbcommon-x11 wayland
+    container: ${{ matrix.image }}
+    steps:
+      - name: Install system dependencies
+        run: ${{ matrix.install }}
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: proziphl-appimage
+          path: dist
+      - name: Inspect, open an archive and start
+        run: |
+          chmod +x dist/*.AppImage
+          packaging/test-appimage.sh screenshot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proziphl-appimage-${{ strategy.job-index }}-screenshot
+          path: screenshot/*.png
+          if-no-files-found: error
+
   windows:
     name: Windows (tests, installer, portable ZIP)
     # windows-latest is Windows Server, not Windows 10/11: this job proves the
