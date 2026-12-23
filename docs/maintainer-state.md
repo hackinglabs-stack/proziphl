@@ -44,11 +44,13 @@ run, updated with each run's pull request). Newest entries first in each list.
   `setlocale(LC_CTYPE, "")` when it creates its event loop, undoing the
   C.UTF-8 fallback; with no UTF-8 `LANG`, ZIPs with non-ASCII names did not
   open ("Nome della voce non leggibile") and the 7Z name loss of run 1 could
-  return. Fixed in PR #17 (`init()` re-checks, called again after the window
+  return. Fixed in PR #17, merged (squash 4345f89; CI on main green on
+  all 7 jobs) (`init()` re-checks, called again after the window
   exists; child-process regression test verified to fail without the fix;
   `--screenshot` now exits 1 when the window shows an error). Reproduced
   and verified locally with the release build under Xvfb.
-- Roadmap: AppImage (PR #18, stacked on #17). Verified locally: built in an
+- Roadmap: AppImage (PR #18; CI green on all 11 jobs incl. the AppImage
+  build and the three distribution tests, then merged). Verified locally: built in an
   ubuntu:22.04 container; `test-appimage.sh` passed in debian:12, fedora:43
   and archlinux:latest containers (contents, bundled libarchive used, test
   ZIP with accented names opened, window drawn, screenshot checked).
