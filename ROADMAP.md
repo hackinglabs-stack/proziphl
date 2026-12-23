@@ -35,8 +35,10 @@ cross-platform support and safety.
 5. **Linux packages**: RPM (Fedora) and PKGBUILD (Arch Linux) are done:
    each is built in CI in a Fedora 43 / Arch Linux container and
    smoke-tested there (install, start on a virtual display, remove). The
-   AUR submission needs an AUR account (owner decision). Still to do:
-   AppImage and Flatpak, each built in CI and smoke-tested where possible.
+   AUR submission needs an AUR account (owner decision). The AppImage is
+   done too: built on Ubuntu 22.04 and tested in CI on Debian 12, Fedora 43
+   and Arch Linux containers (contents, opening an archive, start). Still to
+   do: Flatpak, built in CI and smoke-tested where possible.
 
 ## Later (1.1+)
 

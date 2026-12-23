@@ -8,6 +8,20 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- AppImage for x86_64 Linux (`packaging/build-appimage.sh`): one file that
+  runs without installation on distributions with glibc 2.35 or newer.
+  libarchive and the libraries it needs are bundled (with their Debian
+  copyright files and source-package versions; libarchive is Ubuntu 22.04's
+  3.6.0 with Ubuntu's security fixes, updated only by a new AppImage); OpenGL,
+  X11/Wayland and the C library come from the system. The packaging tools
+  (linuxdeploy, appimagetool, AppImage runtime) are pinned release files
+  checked against SHA-256 sums. New CI jobs build it in an `ubuntu:22.04`
+  container and test it in `debian:12`, `fedora:43` and `archlinux:latest`
+  containers: contents check, then the AppImage opens a ZIP archive with
+  non-ASCII names and draws its window on a virtual display
+  (`packaging/test-appimage.sh`). Not yet verified on real desktops; not
+  signed; no built-in updates (by design: ProZipHL makes no network
+  connections).
 - Arch Linux package: `packaging/arch/PKGBUILD` (with `.SRCINFO`, ready for a
   future AUR submission) builds the tagged release from source and runs the
   test suite in `check()`. `packaging/build-arch.sh` builds the same PKGBUILD

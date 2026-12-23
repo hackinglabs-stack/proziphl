@@ -85,6 +85,7 @@ Archivi multivolume e autoestraenti non sono ancora supportati.
 | Linux x86_64 (famiglia Debian/Ubuntu) | Compilazione e test unitari superati nella CI (`ubuntu-latest`); il pacchetto `.deb` viene generato dalla CI. Interfaccia non ancora verificata su macchine reali per ogni distribuzione. |
 | Fedora (e distribuzioni basate su RPM) | Test unitari superati nella CI in un container `fedora:43` (libarchive 3.8); lì viene generato il pacchetto `.rpm`, installato, avviato una volta su un display virtuale (Xvfb) e rimosso. Non ancora verificato su desktop Fedora reali; altre distribuzioni RPM (openSUSE, cloni di RHEL) non testate. |
 | Arch Linux | Test unitari superati nella CI in un container `archlinux:base-devel` (eseguiti da `makepkg` in `check()`); lì viene generato il pacchetto da `packaging/arch/PKGBUILD`, installato con `pacman`, avviato una volta su un display virtuale (Xvfb) e rimosso. Non ancora verificato su desktop Arch reali; non ancora pubblicato nell'AUR. Derivate (Manjaro, EndeavourOS) non testate. |
+| AppImage (x86_64, qualsiasi distribuzione con glibc 2.35 o successiva) | Generata nella CI in un container `ubuntu:22.04` con libarchive e le sue librerie incluse; nella CI viene ispezionata e poi apre un archivio ZIP di prova e disegna la finestra su un display virtuale (Xvfb, rendering software) nei container `debian:12`, `fedora:43` e `archlinux:latest`. Non ancora verificata su desktop reali; non firmata; nessun aggiornamento integrato. La libarchive inclusa è quella di Ubuntu 22.04 (3.6.0 con le correzioni di sicurezza di Ubuntu) e riceve correzioni solo con una nuova AppImage di ProZipHL. |
 | Altre distribuzioni | Non ancora verificate. La compilazione dai sorgenti dovrebbe funzionare con libarchive installata. |
 | Windows 10/11 x64 | Compilazione e test nella CI su `windows-latest` (Windows Server): test, installer NSIS, ZIP portable, installazione silenziosa, un avvio del programma e disinstallazione. **Non ancora verificato su macchine reali con Windows 10 o 11.** Vedi [docs/install-windows.it.md](docs/install-windows.it.md). |
 | macOS, Windows ARM64 | Non ancora supportati. |
@@ -123,6 +124,23 @@ git clone https://github.com/hackinglabs-stack/proziphl.git
 cd proziphl/packaging/arch
 makepkg -si
 ```
+
+## Installazione (AppImage, qualsiasi distribuzione)
+
+L'AppImage viene generata dalla CI e sarà allegata a partire dalla prossima
+release (`ProZipHL-<versione>-x86_64.AppImage`; la release 1.0.1 non la
+contiene). Non richiede installazione né diritti di amministratore:
+
+```bash
+chmod +x ProZipHL-<versione>-x86_64.AppImage
+./ProZipHL-<versione>-x86_64.AppImage
+```
+
+Richiede FUSE (il pacchetto `fuse3` o `fuse` con `fusermount`, già presente
+nella maggior parte dei desktop; `libfuse2` non serve); senza FUSE avviala con
+`--appimage-extract-and-run`. Usa OpenGL, X11/Wayland e
+la libreria C del sistema e non si aggiorna da sola: per aggiornarla scarica la
+nuova versione. Non è firmata.
 
 ## Installazione (Windows 10/11)
 
@@ -165,6 +183,16 @@ container usa e getta):
 
 ```bash
 packaging/build-arch.sh
+```
+
+Per creare l'AppImage (`packaging/build-appimage.sh`; pensato per Ubuntu
+22.04, così il risultato funziona anche su distribuzioni meno recenti; scarica
+le versioni fissate di `linuxdeploy`, `appimagetool` e del runtime AppImage e
+ne controlla lo SHA-256; `packaging/test-appimage.sh` poi la ispeziona e apre
+con essa un archivio di prova su un display virtuale):
+
+```bash
+packaging/build-appimage.sh
 ```
 
 Per Windows, `packaging/build-windows.sh` crea l'installer e lo ZIP portable

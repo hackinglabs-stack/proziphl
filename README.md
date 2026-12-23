@@ -81,6 +81,7 @@ Multi-volume archives and self-extracting archives are not supported yet.
 | Linux x86_64 (Debian/Ubuntu family) | Builds and unit tests pass in CI (`ubuntu-latest`); a `.deb` package is built in CI. GUI not yet verified on real machines for every distribution. |
 | Fedora (and RPM-based distributions) | Unit tests pass in CI in a `fedora:43` container (libarchive 3.8); an `.rpm` package is built there, installed, started once on a virtual display (Xvfb) and removed. Not yet verified on real Fedora desktops; other RPM distributions (openSUSE, RHEL clones) not tested. |
 | Arch Linux | Unit tests pass in CI in an `archlinux:base-devel` container (run by `makepkg` in `check()`); a package is built there from `packaging/arch/PKGBUILD`, installed with `pacman`, started once on a virtual display (Xvfb) and removed. Not yet verified on real Arch desktops; not published in the AUR yet. Derivatives (Manjaro, EndeavourOS) not tested. |
+| AppImage (x86_64, any distribution with glibc 2.35 or newer) | Built in CI in an `ubuntu:22.04` container with libarchive and its libraries bundled; in CI it is inspected and then opens a test ZIP archive and draws its window on a virtual display (Xvfb, software rendering) in `debian:12`, `fedora:43` and `archlinux:latest` containers. Not yet verified on real desktops; not signed; no built-in updates. The bundled libarchive is the Ubuntu 22.04 build (3.6.0 with Ubuntu's security fixes) and only gets fixes with a new ProZipHL AppImage. |
 | Other distributions | Not verified yet. Building from source should work with libarchive installed. |
 | Windows 10/11 x64 | Built and tested in CI on `windows-latest` (Windows Server): tests, NSIS installer, portable ZIP, silent install, one start of the program and uninstall. **Not yet verified on real Windows 10 or 11 machines.** See [docs/install-windows.md](docs/install-windows.md). |
 | macOS, Windows ARM64 | Not supported yet. |
@@ -119,6 +120,23 @@ git clone https://github.com/hackinglabs-stack/proziphl.git
 cd proziphl/packaging/arch
 makepkg -si
 ```
+
+## Installation (AppImage, any distribution)
+
+The AppImage is built by CI and will be attached from the next release
+onwards (`ProZipHL-<version>-x86_64.AppImage`; release 1.0.1 has none). It
+needs no installation and no administrator rights:
+
+```bash
+chmod +x ProZipHL-<version>-x86_64.AppImage
+./ProZipHL-<version>-x86_64.AppImage
+```
+
+It needs FUSE (the `fuse3` or `fuse` package with `fusermount`, present on
+most desktops; `libfuse2` is not needed); without it, run it with
+`--appimage-extract-and-run`. It takes OpenGL, X11/Wayland and the
+C library from your system, and it does not update itself: download a new
+version to update. It is not signed.
 
 ## Installation (Windows 10/11)
 
@@ -161,6 +179,16 @@ or container):
 
 ```bash
 packaging/build-arch.sh
+```
+
+To build the AppImage (`packaging/build-appimage.sh`; meant for Ubuntu
+22.04 so that the result also runs on older distributions; it downloads the
+pinned `linuxdeploy`, `appimagetool` and AppImage runtime files and checks
+their SHA-256; `packaging/test-appimage.sh` then inspects it and opens a test
+archive with it on a virtual display):
+
+```bash
+packaging/build-appimage.sh
 ```
 
 For Windows, `packaging/build-windows.sh` builds the installer and the
