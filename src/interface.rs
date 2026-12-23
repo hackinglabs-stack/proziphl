@@ -1456,7 +1456,12 @@ impl eframe::App for ProZip {
             });
         self.dialogs(ctx);
         if let Some(capture) = &mut self.capture {
-            capture.draw(ctx);
+            let error = self
+                .notice
+                .as_ref()
+                .filter(|(_, error)| *error)
+                .map(|(message, _)| message.as_str());
+            capture.draw(ctx, error);
         }
     }
 }
