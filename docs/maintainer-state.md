@@ -3,7 +3,7 @@
 Persistent state of the autonomous maintainer runs (read at the start of each
 run, updated with each run's pull request). Newest entries first in each list.
 
-## Current status (2026-12-23)
+## Current status (2026-12-24)
 
 - Version on `main`: 1.0.1. Release `v1.0.1` (2026-12-18): `.deb`, Windows
   installer `ProZipHL-1.0.1-Setup-Windows-x64.exe` and portable ZIP, all built
@@ -28,6 +28,13 @@ run, updated with each run's pull request). Newest entries first in each list.
   20251108, all pinned by SHA-256) and `packaging/test-appimage.sh`; CI jobs
   `appimage` (ubuntu:22.04 container) and `appimage-test` (debian:12,
   fedora:43, archlinux:latest). Bundles libarchive 3.6.0 (Ubuntu) + deps.
+- Flatpak (run 9): `packaging/flatpak/it.hackinglabs.ProZipHL.yml`
+  (Freedesktop 26.08 runtime + rust-stable SDK extension; libarchive 3.8.9
+  from the runtime; deps vendored by `packaging/build-flatpak.sh` into
+  `target/flatpak-vendor`; tests run in the build sandbox; finish-args:
+  ipc, wayland, fallback-x11, dri, filesystem=home, no network) and
+  `packaging/test-flatpak.sh`; CI job `flatpak` (privileged fedora:43
+  container). No AppStream metainfo yet (issue #3), not on Flathub.
 - Arch Linux: `packaging/arch/PKGBUILD` (+ `.SRCINFO`) and an
   `archlinux:base-devel` CI job (run 7). Not in the AUR (owner account).
 - Extraction has decompression-bomb limits (`archive::Limits`: 1 TiB total,
@@ -35,6 +42,21 @@ run, updated with each run's pull request). Newest entries first in each list.
   reserve (run 6), not yet adjustable in the UI.
 
 ## Run log
+
+### 2026-12-24 — run 9 (Flatpak)
+
+- No external PRs, issues or comments. CI on `main` (5c90302) green on all
+  11 jobs.
+- Roadmap: Flatpak bundle (manifest, build/test scripts, CI job, README /
+  README.it / CHANGELOG / ROADMAP). Verified locally in privileged
+  `fedora:43` Docker containers (dockerd had to be started by hand): build
+  with 20 tests passing inside the Flatpak sandbox, bundle installed
+  (system and, like CI, `--user` as root), permissions checked (no network),
+  test ZIP with accented names opened under Xvfb (screenshot checked: 2
+  files), uninstalled.
+- Local checks: fmt, clippy -D warnings, 20 tests (also LC_ALL=C).
+  cargo-deny not installed locally (dependencies unchanged; CI runs it).
+  libarchive-dev had to be installed with apt again.
 
 ### 2026-12-23 — run 8 (X11 locale bug, AppImage)
 
@@ -189,8 +211,10 @@ run, updated with each run's pull request). Newest entries first in each list.
    on real Windows 10/11; then publish the Windows files with a release.
 2. Decompression limits: UI settings (free-space reserve done in run 6).
 3. Format tests (TAR family, single streams) - see good first issue #5.
-4. Linux packages: Flatpak next (RPM run 5, PKGBUILD run 7, AppImage
-   run 8). Consider upgrading the RPM/Arch/deb smoke tests to open an
+4. Linux packages: all formats exist (deb, RPM run 5, PKGBUILD run 7,
+   AppImage run 8, Flatpak run 9). Next: AppStream metainfo (#3, good
+   first issue; Flathub needs it), then a release 1.0.2 with all packages
+   (owner creates the tag/release). Consider upgrading the RPM/Arch/deb smoke tests to open an
    archive with `--screenshot` like the AppImage test.
    AUR publication needs the owner's AUR account.
 5. UCS Labs / ArtCraft: analysis done; wait for the owner to post (or not).

@@ -37,8 +37,12 @@ cross-platform support and safety.
    smoke-tested there (install, start on a virtual display, remove). The
    AUR submission needs an AUR account (owner decision). The AppImage is
    done too: built on Ubuntu 22.04 and tested in CI on Debian 12, Fedora 43
-   and Arch Linux containers (contents, opening an archive, start). Still to
-   do: Flatpak, built in CI and smoke-tested where possible.
+   and Arch Linux containers (contents, opening an archive, start). The
+   Flatpak bundle is done too: built in CI in a privileged Fedora 43
+   container on the Freedesktop 26.08 runtime, installed, checked for no
+   network permission, opening an archive and removed. Still to do: an
+   AppStream metainfo file, then a Flathub submission (owner decision), and
+   verification of all Linux packages on real desktops.
 
 ## Later (1.1+)
 

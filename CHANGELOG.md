@@ -8,6 +8,18 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Flatpak bundle for x86_64 Linux (`packaging/flatpak/it.hackinglabs.ProZipHL.yml`,
+  `packaging/build-flatpak.sh`), on the Freedesktop 26.08 runtime, which
+  provides libarchive. The Cargo dependencies are vendored from `Cargo.lock`
+  so the build runs offline inside the Flatpak sandbox, where the test suite
+  also runs. The application has no network permission (ProZipHL works
+  offline and the sandbox enforces it) and can access the home folder; other
+  locations go through the file chooser portal. A new CI job builds it in a
+  privileged `fedora:43` container, installs the bundle, checks its
+  permissions and contents, opens a ZIP archive with non-ASCII names on a
+  virtual display and removes it (`packaging/test-flatpak.sh`). Not yet
+  verified on real desktops; not on Flathub (that also needs an AppStream
+  metainfo file, see #3); not signed.
 - AppImage for x86_64 Linux (`packaging/build-appimage.sh`): one file that
   runs without installation on distributions with glibc 2.35 or newer.
   libarchive and the libraries it needs are bundled (with their Debian
