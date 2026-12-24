@@ -243,6 +243,38 @@ jobs:
           path: screenshot/*.png
           if-no-files-found: error
 
+  flatpak:
+    name: Flatpak (build with tests, install, open an archive, start, remove)
+    # A privileged Fedora container on an Ubuntu runner, because
+    # flatpak-builder needs its own sandbox: proves the bundle and its
+    # permissions, not a desktop machine.
+    runs-on: ubuntu-latest
+    container:
+      image: fedora:43
+      options: --privileged
+    steps:
+      - name: Install system dependencies
+        run: >-
+          dnf -y install cargo flatpak flatpak-builder git python3
+          xorg-x11-server-Xvfb
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build the Flatpak bundle
+        run: packaging/build-flatpak.sh
+      - name: Install, check, open an archive, start and remove
+        run: packaging/test-flatpak.sh screenshot
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proziphl-flatpak
+          path: dist/*.flatpak
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proziphl-flatpak-screenshot
+          path: screenshot/*.png
+          if-no-files-found: error
+
   windows:
     name: Windows (tests, installer, portable ZIP)
     # windows-latest is Windows Server, not Windows 10/11: this job proves the

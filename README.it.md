@@ -86,6 +86,7 @@ Archivi multivolume e autoestraenti non sono ancora supportati.
 | Fedora (e distribuzioni basate su RPM) | Test unitari superati nella CI in un container `fedora:43` (libarchive 3.8); lì viene generato il pacchetto `.rpm`, installato, avviato una volta su un display virtuale (Xvfb) e rimosso. Non ancora verificato su desktop Fedora reali; altre distribuzioni RPM (openSUSE, cloni di RHEL) non testate. |
 | Arch Linux | Test unitari superati nella CI in un container `archlinux:base-devel` (eseguiti da `makepkg` in `check()`); lì viene generato il pacchetto da `packaging/arch/PKGBUILD`, installato con `pacman`, avviato una volta su un display virtuale (Xvfb) e rimosso. Non ancora verificato su desktop Arch reali; non ancora pubblicato nell'AUR. Derivate (Manjaro, EndeavourOS) non testate. |
 | AppImage (x86_64, qualsiasi distribuzione con glibc 2.35 o successiva) | Generata nella CI in un container `ubuntu:22.04` con libarchive e le sue librerie incluse; nella CI viene ispezionata e poi apre un archivio ZIP di prova e disegna la finestra su un display virtuale (Xvfb, rendering software) nei container `debian:12`, `fedora:43` e `archlinux:latest`. Non ancora verificata su desktop reali; non firmata; nessun aggiornamento integrato. La libarchive inclusa è quella di Ubuntu 22.04 (3.6.0 con le correzioni di sicurezza di Ubuntu) e riceve correzioni solo con una nuova AppImage di ProZipHL. |
+| Flatpak (x86_64, qualsiasi distribuzione con Flatpak) | Generato nella CI in un container `fedora:43` privilegiato sul runtime Freedesktop 26.08 (che fornisce libarchive), con i test eseguiti dentro la sandbox di compilazione; il pacchetto viene poi installato, ne vengono controllati i permessi (nessun accesso alla rete), apre un archivio ZIP di prova e disegna la finestra su un display virtuale (Xvfb, rendering software), e infine viene rimosso. Non ancora verificato su desktop reali; non presente su Flathub; non firmato. |
 | Altre distribuzioni | Non ancora verificate. La compilazione dai sorgenti dovrebbe funzionare con libarchive installata. |
 | Windows 10/11 x64 | Compilazione e test nella CI su `windows-latest` (Windows Server): test, installer NSIS, ZIP portable, installazione silenziosa, un avvio del programma e disinstallazione. **Non ancora verificato su macchine reali con Windows 10 o 11.** Vedi [docs/install-windows.it.md](docs/install-windows.it.md). |
 | macOS, Windows ARM64 | Non ancora supportati. |
@@ -142,6 +143,24 @@ nella maggior parte dei desktop; `libfuse2` non serve); senza FUSE avviala con
 la libreria C del sistema e non si aggiorna da sola: per aggiornarla scarica la
 nuova versione. Non è firmata.
 
+## Installazione (Flatpak, qualsiasi distribuzione)
+
+Il pacchetto Flatpak viene generato dalla CI e sarà allegato a partire dalla
+prossima release (`ProZipHL-<versione>-x86_64.flatpak`; la release 1.0.1 non
+lo contiene). ProZipHL non è ancora su Flathub. Installa il pacchetto per il
+tuo utente (Flatpak scarica da Flathub il runtime Freedesktop 26.08 se manca)
+e avvialo:
+
+```bash
+flatpak install --user ./ProZipHL-<versione>-x86_64.flatpak
+flatpak run it.hackinglabs.ProZipHL
+```
+
+L'applicazione non ha accesso alla rete (ProZipHL non ne ha mai bisogno) e
+può leggere e scrivere nella cartella home; gli altri percorsi si aprono dalla
+finestra di selezione dei file. Si aggiorna solo installando un pacchetto più
+recente. Non è firmato.
+
 ## Installazione (Windows 10/11)
 
 Vedi la [guida all'installazione su Windows](docs/install-windows.it.md):
@@ -193,6 +212,18 @@ con essa un archivio di prova su un display virtuale):
 
 ```bash
 packaging/build-appimage.sh
+```
+
+Per creare il pacchetto Flatpak (`packaging/build-flatpak.sh`; richiede
+`flatpak`, `flatpak-builder` e `cargo` e installa da Flathub, se mancano, il
+runtime Freedesktop 26.08, l'SDK e l'estensione Rust dell'SDK; le dipendenze
+vengono prima copiate in locale da `Cargo.lock`, così la compilazione avviene
+senza rete dentro la sandbox di Flatpak; `packaging/test-flatpak.sh` poi lo
+installa, ne controlla i permessi, apre un archivio di prova su un display
+virtuale e lo rimuove):
+
+```bash
+packaging/build-flatpak.sh
 ```
 
 Per Windows, `packaging/build-windows.sh` crea l'installer e lo ZIP portable

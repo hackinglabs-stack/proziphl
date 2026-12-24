@@ -82,6 +82,7 @@ Multi-volume archives and self-extracting archives are not supported yet.
 | Fedora (and RPM-based distributions) | Unit tests pass in CI in a `fedora:43` container (libarchive 3.8); an `.rpm` package is built there, installed, started once on a virtual display (Xvfb) and removed. Not yet verified on real Fedora desktops; other RPM distributions (openSUSE, RHEL clones) not tested. |
 | Arch Linux | Unit tests pass in CI in an `archlinux:base-devel` container (run by `makepkg` in `check()`); a package is built there from `packaging/arch/PKGBUILD`, installed with `pacman`, started once on a virtual display (Xvfb) and removed. Not yet verified on real Arch desktops; not published in the AUR yet. Derivatives (Manjaro, EndeavourOS) not tested. |
 | AppImage (x86_64, any distribution with glibc 2.35 or newer) | Built in CI in an `ubuntu:22.04` container with libarchive and its libraries bundled; in CI it is inspected and then opens a test ZIP archive and draws its window on a virtual display (Xvfb, software rendering) in `debian:12`, `fedora:43` and `archlinux:latest` containers. Not yet verified on real desktops; not signed; no built-in updates. The bundled libarchive is the Ubuntu 22.04 build (3.6.0 with Ubuntu's security fixes) and only gets fixes with a new ProZipHL AppImage. |
+| Flatpak (x86_64, any distribution with Flatpak) | Built in CI in a privileged `fedora:43` container on the Freedesktop 26.08 runtime (which provides libarchive), with the test suite run inside the build sandbox; the bundle is then installed, its permissions checked (no network access), a test ZIP archive opened and the window drawn on a virtual display (Xvfb, software rendering), and it is removed. Not yet verified on real desktops; not on Flathub; not signed. |
 | Other distributions | Not verified yet. Building from source should work with libarchive installed. |
 | Windows 10/11 x64 | Built and tested in CI on `windows-latest` (Windows Server): tests, NSIS installer, portable ZIP, silent install, one start of the program and uninstall. **Not yet verified on real Windows 10 or 11 machines.** See [docs/install-windows.md](docs/install-windows.md). |
 | macOS, Windows ARM64 | Not supported yet. |
@@ -138,6 +139,24 @@ most desktops; `libfuse2` is not needed); without it, run it with
 C library from your system, and it does not update itself: download a new
 version to update. It is not signed.
 
+## Installation (Flatpak, any distribution)
+
+The Flatpak bundle is built by CI and will be attached from the next release
+onwards (`ProZipHL-<version>-x86_64.flatpak`; release 1.0.1 has none).
+ProZipHL is not on Flathub yet. Install the bundle for your user (Flatpak
+downloads the Freedesktop 26.08 runtime from Flathub if it is missing) and
+start it:
+
+```bash
+flatpak install --user ./ProZipHL-<version>-x86_64.flatpak
+flatpak run it.hackinglabs.ProZipHL
+```
+
+The application runs without network access (ProZipHL never needs it) and
+can read and write your home folder; other locations can be opened through
+the file chooser. Updates come only from installing a newer bundle. It is not
+signed.
+
 ## Installation (Windows 10/11)
 
 See the [Windows installation guide](docs/install-windows.md): installer
@@ -189,6 +208,17 @@ archive with it on a virtual display):
 
 ```bash
 packaging/build-appimage.sh
+```
+
+To build the Flatpak bundle (`packaging/build-flatpak.sh`; needs `flatpak`,
+`flatpak-builder` and `cargo`, and installs the Freedesktop 26.08 runtime,
+SDK and Rust SDK extension from Flathub if missing; the dependencies are
+vendored from `Cargo.lock` first so that the build runs offline inside the
+Flatpak sandbox; `packaging/test-flatpak.sh` then installs it, checks its
+permissions, opens a test archive on a virtual display and removes it):
+
+```bash
+packaging/build-flatpak.sh
 ```
 
 For Windows, `packaging/build-windows.sh` builds the installer and the

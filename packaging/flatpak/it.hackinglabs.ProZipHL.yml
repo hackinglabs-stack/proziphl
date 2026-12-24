@@ -1,0 +1,74 @@
+# Flatpak manifest for ProZipHL.
+#
+# Build it with packaging/build-flatpak.sh, which first vendors the Cargo
+# dependencies (checked against Cargo.lock) into target/flatpak-vendor, so
+# that the build itself runs offline inside the Flatpak sandbox.
+#
+# The application gets no network access: ProZipHL works fully offline and
+# the sandbox enforces it. It can read and write the home folder (an archive
+# manager extracts next to the archives it opens); other locations are
+# reachable through the file chooser portal.
+id: it.hackinglabs.ProZipHL
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: proziphl
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  - --filesystem=home
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/proziphl/cargo-home
+    CARGO_NET_OFFLINE: 'true'
+modules:
+  - name: proziphl
+    buildsystem: simple
+    build-commands:
+      - cargo build --release --locked --offline
+      # The archive tests run here against the runtime's own libarchive.
+      - cargo test --release --locked --offline
+      - install -Dm755 target/release/proziphl /app/bin/proziphl
+      - >-
+        install -Dm644 packaging/proziphl.desktop
+        /app/share/applications/it.hackinglabs.ProZipHL.desktop
+      - >-
+        desktop-file-edit --set-icon=it.hackinglabs.ProZipHL
+        --set-key=StartupWMClass --set-value=proziphl
+        /app/share/applications/it.hackinglabs.ProZipHL.desktop
+      - >-
+        install -Dm644 packaging/proziphl.svg
+        /app/share/icons/hicolor/scalable/apps/it.hackinglabs.ProZipHL.svg
+      - >-
+        install -Dm644 packaging/proziphl-256.png
+        /app/share/icons/hicolor/256x256/apps/it.hackinglabs.ProZipHL.png
+      - install -Dm644 LICENSE /app/share/doc/proziphl/LICENSE
+      - >-
+        python3 packaging/notices.py x86_64-unknown-linux-gnu
+        /app/share/doc/proziphl/licenses
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - .git
+          - .flatpak-builder
+          - target
+          - dist
+          - shots
+      - type: dir
+        path: ../../target/flatpak-vendor
+        dest: vendor
+      - type: inline
+        dest: .cargo
+        dest-filename: config.toml
+        contents: |
+          [source.crates-io]
+          replace-with = "vendored-sources"
+
+          [source.vendored-sources]
+          directory = "vendor"
