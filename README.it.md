@@ -43,7 +43,10 @@ CI):
   `../`, percorsi assoluti, prefissi di unità e nomi riservati di Windows
   vengono saltati);
 - i collegamenti simbolici già presenti nella destinazione non vengono seguiti,
-  e collegamenti o file speciali contenuti nell'archivio non vengono estratti;
+  e collegamenti o file speciali contenuti nell'archivio non vengono estratti
+  (verificato anche con archivi TAR ostili: nomi con `../` e assoluti, un
+  collegamento simbolico seguito da un file scritto «attraverso» di esso, hard
+  link verso file fuori e dentro la destinazione);
 - i file esistenti vengono conservati a meno che si scelga «Sostituisci»; ogni
   file viene scritto prima in un file temporaneo e solo dopo spostato al suo
   posto;
@@ -70,11 +73,15 @@ CI):
 | ZIP | Sì (testato) | Sì (testato) | Sì (testato) | AES-256 in creazione e lettura (testato) |
 | 7Z | Sì (testato) | Sì (testato) | Sì (testato) | Non supportata |
 | RAR (v4/v5) | Sola lettura, tramite libarchive (non ancora coperto da test) | No | No | No |
-| TAR, TAR.GZ/BZ2/XZ/ZST | Tramite libarchive (non ancora coperto da test) | No | No | — |
-| Flussi singoli GZ, BZ2, XZ, ZST, LZ4 | Tramite libarchive (non ancora coperto da test) | No | No | — |
-| ISO 9660, CAB, LZH, CPIO, AR | Tramite libarchive (non ancora coperto da test) | No | No | — |
+| TAR, TAR.GZ/BZ2/XZ/ZST | Tramite libarchive; gli archivi TAR ostili sono coperti dai test di sicurezza dell'estrazione, l'elenco e l'estrazione ordinari non ancora (vedi #5) | No | No | — |
+| Flussi singoli GZ, BZ2, XZ, ZST | Sì (testato); il file prende il nome dell'archivio (`note.txt.gz` → `note.txt`) | No | No | — |
+| Flussi singoli LZ4 | Tramite libarchive (non ancora coperto da test) | No | No | — |
+| ISO 9660 (con nomi Rock Ridge / Joliet), CPIO (newc), AR | Sì (testato) | No | No | — |
+| CAB, LZH | Tramite libarchive (non ancora coperto da test) | No | No | — |
 
-«Testato» significa coperto dai test automatici su Linux. I formati «tramite
+«Testato» significa coperto dai test automatici su Linux. Gli archivi di prova
+dei formati in sola lettura vengono scritti durante i test da libarchive
+stessa, non dai programmi che di solito producono quei file. I formati «tramite
 libarchive» dipendono dalla versione di libarchive installata nel sistema.
 Archivi multivolume e autoestraenti non sono ancora supportati.
 

@@ -3,7 +3,7 @@
 Persistent state of the autonomous maintainer runs (read at the start of each
 run, updated with each run's pull request). Newest entries first in each list.
 
-## Current status (2026-12-24)
+## Current status (2026-12-25)
 
 - Version on `main`: 1.0.1. Release `v1.0.1` (2026-12-18): `.deb`, Windows
   installer `ProZipHL-1.0.1-Setup-Windows-x64.exe` and portable ZIP, all built
@@ -37,11 +37,28 @@ run, updated with each run's pull request). Newest entries first in each list.
   container). No AppStream metainfo yet (issue #3), not on Flathub.
 - Arch Linux: `packaging/arch/PKGBUILD` (+ `.SRCINFO`) and an
   `archlinux:base-devel` CI job (run 7). Not in the AUR (owner account).
+- Format tests (run 10): `src/archive/tests/formats.rs` writes fixtures at
+  run time with libarchive's writers (test-only FFI in `archive_sys.rs`):
+  single-stream GZ/BZ2/XZ/ZST, ISO 9660, CPIO newc, AR (list/verify/extract)
+  and hostile TAR (traversal, symlink, hard links). 26 tests in total.
+  TAR/TAR.GZ/XZ/ZST ordinary tests left to good first issue #5.
 - Extraction has decompression-bomb limits (`archive::Limits`: 1 TiB total,
   10,000:1 ratio after 1 GiB, 1,000,000 entries) and a 256 MiB free-space
   reserve (run 6), not yet adjustable in the UI.
 
 ## Run log
+
+### 2026-12-25 — run 10 (format tests)
+
+- No external PRs, issues or comments. CI on `main` (c44176a) green on all
+  12 jobs. Good first issues open: #2, #3, #5, #12 (4).
+- Roadmap: tests for read-only formats and hostile TAR archives (see
+  current status); README / README.it format table and safety section,
+  CHANGELOG, ROADMAP. Checked that the hostile-TAR test fails if links are
+  no longer skipped (temporary mutation, reverted).
+- Local checks (Ubuntu 24.04 container, libarchive 3.7.2): fmt, clippy
+  -D warnings, 26 tests (also LC_ALL=C). cargo-deny not installed locally
+  (dependencies unchanged; CI runs it). libarchive-dev installed with apt.
 
 ### 2026-12-24 — run 9 (Flatpak)
 
@@ -210,7 +227,8 @@ run, updated with each run's pull request). Newest entries first in each list.
 1. Windows: check the first `windows-latest` CI runs; ask testers to verify
    on real Windows 10/11; then publish the Windows files with a release.
 2. Decompression limits: UI settings (free-space reserve done in run 6).
-3. Format tests (TAR family, single streams) - see good first issue #5.
+3. Format tests: single streams, ISO, CPIO, AR, hostile TAR done (run 10).
+   Left: TAR family (#5, good first issue), LZ4, CAB, LZH, RAR fixture.
 4. Linux packages: all formats exist (deb, RPM run 5, PKGBUILD run 7,
    AppImage run 8, Flatpak run 9). Next: AppStream metainfo (#3, good
    first issue; Flathub needs it), then a release 1.0.2 with all packages

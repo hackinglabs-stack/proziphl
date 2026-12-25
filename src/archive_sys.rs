@@ -90,3 +90,21 @@ unsafe extern "C" {
 unsafe extern "C" {
     pub fn setlocale(category: c_int, locale: *const c_char) -> *const c_char;
 }
+
+// Writers for the formats ProZipHL only reads, used by the tests to build
+// small fixtures (including hostile ones) at run time.
+#[cfg(test)]
+#[link(name = "archive")]
+unsafe extern "C" {
+    pub fn archive_write_set_format_pax_restricted(a: *mut Archive) -> c_int;
+    pub fn archive_write_set_format_cpio_newc(a: *mut Archive) -> c_int;
+    pub fn archive_write_set_format_iso9660(a: *mut Archive) -> c_int;
+    pub fn archive_write_set_format_ar_svr4(a: *mut Archive) -> c_int;
+    pub fn archive_write_set_format_raw(a: *mut Archive) -> c_int;
+    pub fn archive_write_add_filter_gzip(a: *mut Archive) -> c_int;
+    pub fn archive_write_add_filter_bzip2(a: *mut Archive) -> c_int;
+    pub fn archive_write_add_filter_xz(a: *mut Archive) -> c_int;
+    pub fn archive_write_add_filter_zstd(a: *mut Archive) -> c_int;
+    pub fn archive_entry_set_symlink_utf8(entry: *mut Entry, target: *const c_char);
+    pub fn archive_entry_set_hardlink_utf8(entry: *mut Entry, target: *const c_char);
+}
