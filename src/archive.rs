@@ -1089,6 +1089,8 @@ pub fn edit(
 mod tests {
     use super::*;
 
+    mod formats;
+
     #[test]
     fn archive_paths_stay_inside_destination() {
         for name in [

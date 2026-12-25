@@ -41,7 +41,9 @@ Each protection below is covered by automated tests (run on Linux and in CI):
 - entries are never written outside the chosen folder (`../` paths, absolute
   paths, drive prefixes and Windows reserved names are skipped);
 - existing symbolic links in the destination are not followed, and links or
-  special files inside the archive are not extracted;
+  special files inside the archive are not extracted (also tested with hostile
+  TAR archives: `../` and absolute names, a symbolic link followed by a file
+  "through" it, hard links to files outside and inside the destination);
 - existing files are kept unless you choose *Replace*; each file is written to
   a temporary file first and only then moved into place;
 - **decompression-bomb limits**: extraction stops with an error, removing the
@@ -66,11 +68,15 @@ Each protection below is covered by automated tests (run on Linux and in CI):
 | ZIP | Yes (tested) | Yes (tested) | Yes (tested) | AES-256 create + read (tested) |
 | 7Z | Yes (tested) | Yes (tested) | Yes (tested) | Not supported |
 | RAR (v4/v5) | Read only, via libarchive (not yet covered by tests) | No | No | No |
-| TAR, TAR.GZ/BZ2/XZ/ZST | Via libarchive (not yet covered by tests) | No | No | — |
-| GZ, BZ2, XZ, ZST, LZ4 single streams | Via libarchive (not yet covered by tests) | No | No | — |
-| ISO 9660, CAB, LZH, CPIO, AR | Via libarchive (not yet covered by tests) | No | No | — |
+| TAR, TAR.GZ/BZ2/XZ/ZST | Via libarchive; hostile TAR archives are covered by the extraction-safety tests, ordinary listing/extraction not yet (see #5) | No | No | — |
+| GZ, BZ2, XZ, ZST single streams | Yes (tested); the file is named after the archive (`notes.txt.gz` → `notes.txt`) | No | No | — |
+| LZ4 single streams | Via libarchive (not yet covered by tests) | No | No | — |
+| ISO 9660 (with Rock Ridge / Joliet names), CPIO (newc), AR | Yes (tested) | No | No | — |
+| CAB, LZH | Via libarchive (not yet covered by tests) | No | No | — |
 
-"Tested" means covered by the automated test suite on Linux. Formats marked
+"Tested" means covered by the automated test suite on Linux. The test fixtures for
+the read-only formats are written at run time by libarchive itself, not by
+the tools that usually produce those files. Formats marked
 "via libarchive" depend on the libarchive build installed on the system.
 Multi-volume archives and self-extracting archives are not supported yet.
 

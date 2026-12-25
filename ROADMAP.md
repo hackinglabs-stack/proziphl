@@ -30,8 +30,12 @@ cross-platform support and safety.
    ratio and entry count, with tests), plus a free-disk-space reserve
    (256 MiB, checked before each file and every 32 MiB written). Still to do:
    make them adjustable from the interface.
-4. **Format tests** for TAR, TAR.GZ/XZ/ZST, single-stream GZ/XZ/BZ2, ISO and
-   RAR (read-only) using small fixtures.
+4. **Format tests**: done for single-stream GZ/BZ2/XZ/ZST, ISO 9660, CPIO and
+   AR (list, verify, extract) and for hostile TAR archives (extraction
+   safety), with fixtures written at run time by libarchive. Still to do:
+   ordinary TAR / TAR.GZ/XZ/ZST listing and extraction (good first issue #5),
+   LZ4, CAB and LZH, and RAR (read-only; needs a small committed fixture,
+   since RAR cannot be created with free tools).
 5. **Linux packages**: RPM (Fedora) and PKGBUILD (Arch Linux) are done:
    each is built in CI in a Fedora 43 / Arch Linux container and
    smoke-tested there (install, start on a virtual display, remove). The

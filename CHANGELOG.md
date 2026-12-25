@@ -8,6 +8,15 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Tests for the formats ProZipHL opens but cannot create: single-stream GZ,
+  BZ2, XZ and Zstandard files, ISO 9660 images (Rock Ridge / Joliet names),
+  CPIO (newc) and AR archives are listed, verified and extracted byte for
+  byte, and are reported as not modifiable. Hostile TAR archives (`../` and
+  absolute names, a symbolic link followed by a file written "through" it,
+  hard links pointing outside and inside the destination, an existing
+  symbolic link in the destination) are checked to never write outside the
+  chosen folder. The fixtures are written at run time by libarchive, so no
+  binary file is committed. README format table updated accordingly.
 - Flatpak bundle for x86_64 Linux (`packaging/flatpak/it.hackinglabs.ProZipHL.yml`,
   `packaging/build-flatpak.sh`), on the Freedesktop 26.08 runtime, which
   provides libarchive. The Cargo dependencies are vendored from `Cargo.lock`
