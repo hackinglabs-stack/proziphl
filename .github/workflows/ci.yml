@@ -334,7 +334,11 @@ jobs:
           $progid = "$classes\ProZipHL.Archive"
           $application = "$classes\Applications\ProZipHL.exe"
           $verbs = "$classes\SystemFileAssociations\.zip\shell"
-          $sendto = Join-Path ([Environment]::GetFolderPath('SendTo')) 'Nuovo archivio con ProZipHL.lnk'
+          # The "Send to" name follows the installer language, which a silent
+          # install takes from the Windows display language.
+          $sendtoNames = foreach ($name in 'Nuovo archivio con ProZipHL.lnk', 'New archive with ProZipHL.lnk') {
+            Join-Path ([Environment]::GetFolderPath('SendTo')) $name
+          }
           # Another program's "Open with" entry, which ProZipHL must keep.
           New-Item "$classes\.zip\OpenWithProgids" -Force | Out-Null
           New-ItemProperty "$classes\.zip\OpenWithProgids" -Name 'Other.Program' -Value '' -Force | Out-Null
@@ -354,9 +358,13 @@ jobs:
           Write-Output "Installed $($entry.DisplayName) $($entry.DisplayVersion) in $dir"
 
           # "Open with", context menu and "Send to" (ticked by default).
-          foreach ($path in $progid, $application, "$verbs\ProZipHL.Open", "$verbs\ProZipHL.ExtractHere", $sendto) {
+          foreach ($path in $progid, $application, "$verbs\ProZipHL.Open", "$verbs\ProZipHL.ExtractHere") {
             if (-not (Test-Path $path)) { throw "Missing after install: $path" }
           }
+          $sendto = @($sendtoNames | Where-Object { Test-Path $_ })
+          if ($sendto.Count -ne 1) { throw "Expected one Send to shortcut, found $($sendto.Count)" }
+          $sendto = $sendto[0]
+          Write-Output "Send to shortcut: $sendto"
           $owp = Get-ItemProperty "$classes\.zip\OpenWithProgids"
           if ($null -eq $owp.'ProZipHL.Archive' -or $null -eq $owp.'Other.Program') { throw 'Wrong OpenWithProgids for .zip' }
           if (Test-Path "$classes\SystemFileAssociations\.epub\shell\ProZipHL.ExtractHere") { throw 'Context menu added to .epub' }
@@ -402,8 +410,8 @@ jobs:
           if ($run.ExitCode -ne 0) { throw "Uninstaller exit code $($run.ExitCode)" }
           # The uninstaller restarts itself from a temporary copy: wait for it.
           for ($i = 0; $i -lt 60 -and (Test-Path $dir); $i++) { Start-Sleep -Seconds 1 }
-          foreach ($path in $dir, $menu, $key, $progid, $application, "$verbs\ProZipHL.Open",
-                            "$verbs\ProZipHL.ExtractHere", $sendto) {
+          foreach ($path in @($dir, $menu, $key, $progid, $application, "$verbs\ProZipHL.Open",
+                              "$verbs\ProZipHL.ExtractHere") + $sendtoNames) {
             if (Test-Path $path) { throw "Left behind after uninstall: $path" }
           }
           $owp = Get-ItemProperty "$classes\.zip\OpenWithProgids"
