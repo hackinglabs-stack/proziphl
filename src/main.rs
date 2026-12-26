@@ -6,6 +6,8 @@ mod design;
 mod interface;
 
 use eframe::egui;
+use interface::Launch;
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -91,20 +93,71 @@ fn window_icon() -> Result<egui::IconData, image::ImageError> {
     })
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    archive::init();
-    let mut args = std::env::args_os().skip(1);
+/// The command line, as used by the desktop entries and the Windows
+/// installer:
+///
+/// - `proziphl [ARCHIVE]` opens an archive (or the home page);
+/// - `proziphl --extract-here ARCHIVE` extracts it into a new folder next to
+///   it, never replacing existing files;
+/// - `proziphl --compress PATH...` starts a new archive with these files and
+///   folders (the Windows "Send to" entry passes every selected item);
+/// - `--screenshot PNG` saves a picture of the window and closes it (used by
+///   the automated smoke tests); `--` ends the options.
+#[derive(Debug, PartialEq, Eq)]
+struct CommandLine {
+    launch: Launch,
+    screenshot: Option<PathBuf>,
+}
+
+fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<CommandLine, String> {
+    let mut args = args.into_iter();
     let mut screenshot = None;
-    let mut initial = None;
+    let mut extract_here = false;
+    let mut compress = false;
+    let mut paths = Vec::new();
+    let mut options_ended = false;
     while let Some(arg) = args.next() {
-        if arg == "--screenshot" {
-            screenshot = Some(PathBuf::from(
-                args.next().ok_or("Specificare il percorso del PNG.")?,
-            ));
-        } else if initial.is_none() {
-            initial = Some(PathBuf::from(arg));
+        let option = if options_ended {
+            None
+        } else {
+            arg.to_str().filter(|text| text.starts_with("--"))
+        };
+        match option {
+            None => paths.push(PathBuf::from(arg)),
+            Some("--") => options_ended = true,
+            Some("--screenshot") => {
+                let path = args.next().ok_or("Specificare il percorso del PNG.")?;
+                screenshot = Some(PathBuf::from(path));
+            }
+            Some("--extract-here") => extract_here = true,
+            Some("--compress") => compress = true,
+            Some(other) => return Err(format!("Opzione sconosciuta: {other}")),
         }
     }
+    let launch = match (extract_here, compress) {
+        (true, true) => {
+            return Err("Usare --extract-here oppure --compress, non entrambi.".to_owned());
+        }
+        (true, false) => match <[PathBuf; 1]>::try_from(paths) {
+            Ok([path]) => Launch::ExtractHere(path),
+            Err(_) => return Err("--extract-here richiede un solo archivio.".to_owned()),
+        },
+        (false, true) if paths.is_empty() => {
+            return Err("--compress richiede almeno un file o una cartella.".to_owned());
+        }
+        (false, true) => Launch::Compress(paths),
+        // Extra paths are ignored, as before: only one archive is opened.
+        (false, false) => paths.into_iter().next().map_or(Launch::Home, Launch::Open),
+    };
+    Ok(CommandLine { launch, screenshot })
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    archive::init();
+    let CommandLine {
+        launch: initial,
+        screenshot,
+    } = parse_args(std::env::args_os().skip(1))?;
     let capturing = screenshot.is_some();
     let capture_result = std::sync::Arc::new(std::sync::Mutex::new(None));
     let capture = screenshot.map(|path| ScreenCapture {
@@ -165,6 +218,53 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[cfg(test)]
 mod tests {
+    use super::{CommandLine, Launch, parse_args};
+    use std::path::PathBuf;
+
+    fn parse(args: &[&str]) -> Result<CommandLine, String> {
+        parse_args(args.iter().map(Into::into))
+    }
+
+    fn launch(args: &[&str]) -> Launch {
+        parse(args).expect("valid command line").launch
+    }
+
+    #[test]
+    fn command_line_chooses_what_the_window_does() {
+        assert_eq!(launch(&[]), Launch::Home);
+        assert_eq!(launch(&["a.zip"]), Launch::Open("a.zip".into()));
+        assert_eq!(launch(&["a.zip", "b.zip"]), Launch::Open("a.zip".into()));
+        assert_eq!(
+            launch(&["--extract-here", "C:\\Dati\\foto è.7z"]),
+            Launch::ExtractHere("C:\\Dati\\foto è.7z".into())
+        );
+        assert_eq!(
+            launch(&["--compress", "uno.txt", "Cartella", "due.pdf"]),
+            Launch::Compress(vec!["uno.txt".into(), "Cartella".into(), "due.pdf".into()])
+        );
+        assert_eq!(
+            launch(&["--", "--compress"]),
+            Launch::Open("--compress".into())
+        );
+        let line = parse(&["--screenshot", "shot.png", "--extract-here", "a.zip"]).unwrap();
+        assert_eq!(line.screenshot, Some(PathBuf::from("shot.png")));
+        assert_eq!(line.launch, Launch::ExtractHere("a.zip".into()));
+    }
+
+    #[test]
+    fn command_line_rejects_ambiguous_requests() {
+        for args in [
+            &["--extract-here"][..],
+            &["--extract-here", "a.zip", "b.zip"],
+            &["--compress"],
+            &["--compress", "--extract-here", "a.zip"],
+            &["--delete", "a.zip"],
+            &["--screenshot"],
+        ] {
+            assert!(parse(args).is_err(), "{args:?}");
+        }
+    }
+
     #[test]
     fn window_icon_is_a_square_rgba_image() {
         let icon = super::window_icon().expect("embedded icon decodes");

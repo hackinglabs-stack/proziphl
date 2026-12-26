@@ -18,6 +18,21 @@ const EXTENSIONS: &[&str] = &[
     "apk", "epub", "cbz", "cbr",
 ];
 
+/// What the window does when it starts, chosen on the command line (and by
+/// the Windows Explorer and "Send to" entries the installer can add).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Launch {
+    /// The home page.
+    Home,
+    /// Open an archive.
+    Open(PathBuf),
+    /// Extract an archive into a new folder next to it, never replacing
+    /// existing files, then show its contents.
+    ExtractHere(PathBuf),
+    /// Start a new archive with these files and folders.
+    Compress(Vec<PathBuf>),
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
     Home,
@@ -77,6 +92,10 @@ enum Job {
         selection: Option<BTreeSet<usize>>,
         options: ExtractOptions,
     },
+    ExtractHere {
+        path: PathBuf,
+        password: String,
+    },
     Preview {
         path: PathBuf,
         password: String,
@@ -98,7 +117,7 @@ enum Outcome {
         path: PathBuf,
         password: String,
         listing: Listing,
-        message: Option<&'static str>,
+        message: Option<String>,
     },
     Message(String),
     Preview {
@@ -119,7 +138,7 @@ impl Job {
                 password,
             } => {
                 archive::create(paths, destination, *format, *level, password)?;
-                Self::open(destination, password, Some("Archivio creato."))
+                Self::open(destination, password, Some("Archivio creato.".to_owned()))
             }
             Self::Verify { path, password } => {
                 let count = archive::verify(path, password)?;
@@ -134,12 +153,24 @@ impl Job {
                 options,
             } => {
                 let summary = archive::extract(path, password, selection.as_ref(), options)?;
-                let mut message =
-                    format!("Estrazione completata · {} file estratti", summary.written);
-                if summary.skipped > 0 {
-                    message.push_str(&format!(", {} saltati", summary.skipped));
+                Ok(Outcome::Message(extraction_message(&summary, false)))
+            }
+            Self::ExtractHere { path, password } => {
+                let listing = archive::list(path, password)?;
+                if listing.encrypted && password.is_empty() {
+                    return Err(io::Error::new(
+                        io::ErrorKind::PermissionDenied,
+                        "Inserisci la password dell'archivio.",
+                    ));
                 }
-                Ok(Outcome::Message(format!("{message}.")))
+                let options = ExtractOptions::next_to(path);
+                let summary = archive::extract(path, password, None, &options)?;
+                Ok(Outcome::Opened {
+                    path: path.clone(),
+                    password: password.clone(),
+                    listing,
+                    message: Some(extraction_message(&summary, true)),
+                })
             }
             Self::Preview {
                 path,
@@ -162,12 +193,12 @@ impl Job {
                 remove,
             } => {
                 archive::edit(path, *format, *encrypted, password, add, remove)?;
-                Self::open(path, password, Some("Archivio aggiornato."))
+                Self::open(path, password, Some("Archivio aggiornato.".to_owned()))
             }
         }
     }
 
-    fn open(path: &Path, password: &str, message: Option<&'static str>) -> io::Result<Outcome> {
+    fn open(path: &Path, password: &str, message: Option<String>) -> io::Result<Outcome> {
         let listing = archive::list(path, password)?;
         Ok(Outcome::Opened {
             path: path.to_owned(),
@@ -182,7 +213,7 @@ impl Job {
             Self::Open { .. } => "Apertura dell’archivio",
             Self::Create { .. } => "Creazione dell’archivio",
             Self::Verify { .. } => "Verifica dell’archivio",
-            Self::Extract { .. } => "Estrazione dei file",
+            Self::Extract { .. } | Self::ExtractHere { .. } => "Estrazione dei file",
             Self::Preview { .. } => "Preparazione dell’anteprima",
             Self::Edit { .. } => "Aggiornamento dell’archivio",
         }
@@ -194,10 +225,27 @@ impl Job {
             | Self::Create { password, .. }
             | Self::Verify { password, .. }
             | Self::Extract { password, .. }
+            | Self::ExtractHere { password, .. }
             | Self::Preview { password, .. }
             | Self::Edit { password, .. } => password,
         }
     }
+}
+
+fn extraction_message(summary: &archive::Extraction, show_folder: bool) -> String {
+    let mut message = format!("Estrazione completata · {} file estratti", summary.written);
+    if summary.skipped > 0 {
+        message.push_str(&format!(", {} saltati", summary.skipped));
+    }
+    if show_folder {
+        let folder = summary
+            .folder
+            .file_name()
+            .unwrap_or(summary.folder.as_os_str());
+        message.push_str(&format!(" nella cartella «{}»", folder.to_string_lossy()));
+    }
+    message.push('.');
+    message
 }
 
 struct Pending {
@@ -242,11 +290,11 @@ pub struct ProZip {
     notice: Option<(String, bool)>,
     dialog: Option<Dialog>,
     capture: Option<ScreenCapture>,
-    initial: Option<PathBuf>,
+    initial: Option<Launch>,
 }
 
 impl ProZip {
-    pub fn new(capture: Option<ScreenCapture>, initial: Option<PathBuf>) -> Self {
+    pub fn new(capture: Option<ScreenCapture>, initial: Launch) -> Self {
         Self {
             page: Page::Home,
             opened: None,
@@ -256,7 +304,7 @@ impl ProZip {
             notice: None,
             dialog: None,
             capture,
-            initial,
+            initial: Some(initial),
         }
     }
 
@@ -313,7 +361,7 @@ impl ProZip {
                             self.draft = Draft::default();
                         }
                         if let Some(message) = message {
-                            self.notice = Some((message.to_owned(), false));
+                            self.notice = Some((message, false));
                         }
                     }
                     Ok(Outcome::Message(message)) => self.notice = Some((message, false)),
@@ -409,14 +457,7 @@ impl ProZip {
             }
             Action::Extract => {
                 if let Some(opened) = &self.opened {
-                    let destination = opened.path.parent().unwrap_or(Path::new(".")).to_path_buf();
-                    self.dialog = Some(Dialog::Extraction(ExtractOptions {
-                        destination,
-                        subfolder: true,
-                        keep_folders: true,
-                        conflict: Conflict::Skip,
-                        limits: archive::Limits::default(),
-                    }));
+                    self.dialog = Some(Dialog::Extraction(ExtractOptions::next_to(&opened.path)));
                 }
             }
             Action::Verify => {
@@ -525,8 +566,23 @@ impl ProZip {
         if self.pending.is_some() || self.dialog.is_some() {
             return;
         }
-        if let Some(path) = self.initial.take() {
-            self.action(ctx, Action::Open(path));
+        if let Some(launch) = self.initial.take() {
+            match launch {
+                Launch::Home => {}
+                Launch::Open(path) => self.action(ctx, Action::Open(path)),
+                Launch::ExtractHere(path) => self.start(
+                    ctx,
+                    Job::ExtractHere {
+                        path,
+                        password: String::new(),
+                    },
+                    false,
+                ),
+                Launch::Compress(paths) => {
+                    self.page = Page::Create;
+                    self.add_to_draft(paths);
+                }
+            }
             return;
         }
         let dropped = ctx.input(|input| {
@@ -1561,5 +1617,46 @@ fn size_label(bytes: u64) -> String {
         format!("{bytes} B")
     } else {
         format!("{value:.1} {}", UNITS[unit]).replace('.', ",")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::EXTENSIONS;
+
+    /// The extensions listed in one `!macro NAME MACRO` block of the Windows
+    /// installer script.
+    fn installer_extensions(name: &str) -> Vec<&'static str> {
+        let script = include_str!("../packaging/proziphl.nsi");
+        let start = script
+            .find(&format!("!macro {name} MACRO"))
+            .unwrap_or_else(|| panic!("{name} missing from the installer"));
+        script[start..]
+            .lines()
+            .skip(1)
+            .take_while(|line| line.trim() != "!macroend")
+            .map(|line| {
+                line.trim()
+                    .strip_prefix("!insertmacro ${MACRO} ")
+                    .unwrap_or_else(|| panic!("unexpected line in {name}: {line}"))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn installer_offers_open_with_for_every_extension() {
+        assert_eq!(installer_extensions("OPEN_WITH_EXTENSIONS"), EXTENSIONS);
+    }
+
+    #[test]
+    fn installer_context_menu_covers_only_known_archive_extensions() {
+        let menu = installer_extensions("CONTEXT_MENU_EXTENSIONS");
+        assert!(menu.contains(&"zip") && menu.contains(&"7z"));
+        for extension in &menu {
+            assert!(EXTENSIONS.contains(extension), "{extension}");
+        }
+        for document in ["epub", "jar", "apk", "deb", "rpm", "iso"] {
+            assert!(!menu.contains(&document), "{document}");
+        }
     }
 }

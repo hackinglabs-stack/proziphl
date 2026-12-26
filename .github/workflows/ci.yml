@@ -330,6 +330,14 @@ jobs:
           $dir = Join-Path $env:RUNNER_TEMP 'ProZipHL-installed'
           $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ProZipHL'
           $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'ProZipHL.lnk'
+          $classes = 'HKCU:\Software\Classes'
+          $progid = "$classes\ProZipHL.Archive"
+          $application = "$classes\Applications\ProZipHL.exe"
+          $verbs = "$classes\SystemFileAssociations\.zip\shell"
+          $sendto = Join-Path ([Environment]::GetFolderPath('SendTo')) 'Nuovo archivio con ProZipHL.lnk'
+          # Another program's "Open with" entry, which ProZipHL must keep.
+          New-Item "$classes\.zip\OpenWithProgids" -Force | Out-Null
+          New-ItemProperty "$classes\.zip\OpenWithProgids" -Name 'Other.Program' -Value '' -Force | Out-Null
 
           $run = Start-Process $setup -ArgumentList '/S', "/D=$dir" -Wait -PassThru
           if ($run.ExitCode -ne 0) { throw "Installer exit code $($run.ExitCode)" }
@@ -344,6 +352,22 @@ jobs:
           $entry = Get-ItemProperty $key
           if ($entry.InstallLocation -ne $dir) { throw "Wrong InstallLocation: $($entry.InstallLocation)" }
           Write-Output "Installed $($entry.DisplayName) $($entry.DisplayVersion) in $dir"
+
+          # "Open with", context menu and "Send to" (ticked by default).
+          foreach ($path in $progid, $application, "$verbs\ProZipHL.Open", "$verbs\ProZipHL.ExtractHere", $sendto) {
+            if (-not (Test-Path $path)) { throw "Missing after install: $path" }
+          }
+          $owp = Get-ItemProperty "$classes\.zip\OpenWithProgids"
+          if ($null -eq $owp.'ProZipHL.Archive' -or $null -eq $owp.'Other.Program') { throw 'Wrong OpenWithProgids for .zip' }
+          if (Test-Path "$classes\SystemFileAssociations\.epub\shell\ProZipHL.ExtractHere") { throw 'Context menu added to .epub' }
+          $command = (Get-ItemProperty "$verbs\ProZipHL.ExtractHere\command").'(default)'
+          if ($command -ne "`"$dir\ProZipHL.exe`" --extract-here `"%1`"") { throw "Wrong extract command: $command" }
+          $command = (Get-ItemProperty "$progid\shell\open\command").'(default)'
+          if ($command -ne "`"$dir\ProZipHL.exe`" `"%1`"") { throw "Wrong open command: $command" }
+          $link = (New-Object -ComObject WScript.Shell).CreateShortcut($sendto)
+          if ($link.TargetPath -ne "$dir\ProZipHL.exe" -or $link.Arguments -ne '--compress') {
+            throw "Wrong Send to shortcut: $($link.TargetPath) $($link.Arguments)"
+          }
 
           # Start the installed program and draw one frame. The runner has no
           # GPU, so a copy of the installation uses Mesa's software OpenGL.
@@ -360,13 +384,31 @@ jobs:
           if ((Get-Item $shot).Length -lt 1000) { throw 'Screenshot is empty' }
           Copy-Item $shot dist\
 
+          # "Extract here", as the context menu runs it, on a ZIP with an
+          # accented name: a new folder next to the archive, nothing replaced.
+          $work = Join-Path $env:RUNNER_TEMP 'extract-here'
+          New-Item "$work\src" -ItemType Directory -Force | Out-Null
+          Set-Content "$work\src\città.txt" 'ciao' -Encoding utf8
+          $zip = "$work\Prova è.zip"
+          Compress-Archive "$work\src\città.txt" $zip
+          $shot = Join-Path $env:RUNNER_TEMP 'proziphl-extract-here.png'
+          $app = Start-Process "$gui\ProZipHL.exe" -ArgumentList '--extract-here', "`"$zip`"", '--screenshot', "`"$shot`"" -PassThru
+          if (-not $app.WaitForExit(120000)) { $app.Kill(); throw 'Extract here did not finish in 120 s' }
+          if ($app.ExitCode -ne 0) { throw "Extract here exit code $($app.ExitCode)" }
+          if ((Get-Content "$work\Prova è\città.txt") -ne 'ciao') { throw 'Extract here did not extract the file' }
+          Copy-Item $shot dist\
+
           $run = Start-Process "$dir\Rimuovi-ProZipHL.exe" -ArgumentList '/S' -Wait -PassThru
           if ($run.ExitCode -ne 0) { throw "Uninstaller exit code $($run.ExitCode)" }
           # The uninstaller restarts itself from a temporary copy: wait for it.
           for ($i = 0; $i -lt 60 -and (Test-Path $dir); $i++) { Start-Sleep -Seconds 1 }
-          foreach ($path in $dir, $menu, $key) {
+          foreach ($path in $dir, $menu, $key, $progid, $application, "$verbs\ProZipHL.Open",
+                            "$verbs\ProZipHL.ExtractHere", $sendto) {
             if (Test-Path $path) { throw "Left behind after uninstall: $path" }
           }
+          $owp = Get-ItemProperty "$classes\.zip\OpenWithProgids"
+          if ($null -ne $owp.'ProZipHL.Archive') { throw 'ProZipHL left in OpenWithProgids' }
+          if ($null -eq $owp.'Other.Program') { throw "Another program's Open with entry was removed" }
           Write-Output 'Uninstalled cleanly'
       - name: Check the portable ZIP
         shell: pwsh

@@ -49,7 +49,12 @@ Where to get them:
 4. Accept the MIT licence.
 5. Choose the components:
    - **ProZipHL** (required) — program and Start menu shortcut;
+   - **Offer ProZipHL in "Open with" for archives** — on by default;
+   - **File Explorer context menu and "Send to"** — on by default;
    - **Desktop shortcut** — optional, off by default.
+
+   Untick what you do not want. Running the installer again (for example for
+   an update) applies the new choice: an unticked option is removed.
 6. Keep the proposed folder, `%LOCALAPPDATA%\Programs\ProZipHL`, or choose
    another one, then click **Install**.
 7. At the end you can start ProZipHL immediately.
@@ -62,10 +67,40 @@ The installer writes only:
 - `ProZipHL.lnk` in your Start menu and, if you chose it, on your desktop;
 - the uninstall entry under
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\ProZipHL` and the
-  chosen installer language under `HKCU\Software\Hacking Labs\ProZipHL`.
+  chosen installer language under `HKCU\Software\Hacking Labs\ProZipHL`;
+- if you kept the options, only under `HKCU\Software\Classes` (your user,
+  never the whole machine): the `ProZipHL.Archive` type and the
+  `Applications\ProZipHL.exe` entry, a `ProZipHL.Archive` value in each
+  archive extension's `OpenWithProgids` list, the context-menu entries under
+  `SystemFileAssociations\.<extension>\shell`, and the *Send to* shortcut.
 
-It does not install services, scheduled tasks or update checks, and it does
-not change file associations.
+It does not install services, scheduled tasks or update checks, and it
+**never changes the default program** of a file type: Windows 10 and 11 leave
+that choice to you (right-click an archive → **Open with** → **Choose another
+app** → ProZipHL → **Always**).
+
+### What the Explorer integration adds
+
+| Where | Entry | What it does |
+| --- | --- | --- |
+| Right-click an archive (ZIP, 7Z, RAR, TAR, GZ, BZ2, XZ, ZST, LZ4, CAB, CPIO, LZH/LHA, ARJ and the TAR short forms) | **Open with ProZipHL** | Opens the archive in ProZipHL. |
+| Same | **Extract here into a new folder (ProZipHL)** | Extracts everything into a new folder named after the archive, next to it, with the same protections as the normal extraction (no writes outside that folder, decompression-bomb limits) and **without replacing** files that already exist there; then shows the archive. If the archive is password-protected, ProZipHL asks for the password. |
+| Right-click files or folders → **Send to** | **New archive with ProZipHL** | Opens ProZipHL on *New archive* with every selected item already added. |
+| **Open with** list of every extension ProZipHL opens | **ProZipHL** | Lets you choose ProZipHL for that file type. |
+
+On Windows 11 the context-menu entries are in the classic menu: right-click,
+then **Show more options** (or Shift + right-click). Selecting several
+archives and choosing an entry opens one ProZipHL window per archive.
+Documents and packages that are ZIP files inside (EPUB, JAR, APK, DEB, RPM)
+and ISO images get only the *Open with* entry, not the context menu.
+
+The same actions are available from a command prompt:
+
+```bat
+ProZipHL.exe archive.zip
+ProZipHL.exe --extract-here archive.zip
+ProZipHL.exe --compress file1.txt folder2
+```
 
 ### Update
 
@@ -81,8 +116,8 @@ ProZipHL-<version>-Setup-Windows-x64.exe /S /D=C:\Tools\ProZipHL
 ```
 
 `/D=` must be the last argument and must not be quoted, even if the path
-contains spaces. A silent installation uses Italian and does not create the
-desktop shortcut.
+contains spaces. A silent installation uses Italian, adds the *Open with*,
+context-menu and *Send to* entries and does not create the desktop shortcut.
 
 ## Uninstall
 
@@ -91,7 +126,9 @@ desktop shortcut.
   uninstall).
 
 The uninstaller removes the files it installed, the shortcuts and the registry
-entries. Files you saved yourself in the installation folder are kept, and in
+entries, including the *Open with*, context-menu and *Send to* entries. It
+removes only ProZipHL's own values: other programs' entries and your default
+program for each file type are left as they are. Files you saved yourself in the installation folder are kept, and in
 that case the folder is kept too. Archives and extracted files elsewhere are
 never touched.
 
@@ -109,8 +146,13 @@ folder.
 
 ## Known limitations on Windows
 
-- No file associations and no Explorer context menu (*Compress* / *Extract*)
-  yet: open archives from ProZipHL or drag them onto its window.
+- The *Open with*, context-menu and *Send to* entries are tested in CI on
+  Windows Server (registry entries, the exact commands, *Extract here* on a
+  ZIP with an accented name, clean removal) but **not yet clicked in File
+  Explorer on real Windows 10 or 11 machines**. Feedback is welcome.
+- The context menu uses classic entries, so on Windows 11 it is under
+  **Show more options**; a modern Windows 11 top-level entry needs a signed
+  package and is not planned for now.
 - The user interface is in Italian only; English is planned.
 - Not signed: SmartScreen warnings are expected until the association has a
   code-signing certificate.

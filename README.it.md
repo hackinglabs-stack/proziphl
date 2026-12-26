@@ -30,6 +30,13 @@ ProZipHL è un gestore di archivi desktop open source scritto in Rust, basato su
 - **Modificare** archivi ZIP e 7Z aggiungendo o rimuovendo elementi; l'archivio
   originale viene sostituito solo dopo una scrittura riuscita.
 - **Anteprima** dei file di testo UTF-8 contenuti nell'archivio (primi 256 KiB).
+- **Riga di comando ed Esplora file di Windows**: `proziphl --extract-here
+  ARCHIVIO` estrae in una nuova cartella accanto all'archivio senza sostituire
+  nulla, `proziphl --compress PERCORSI...` avvia un nuovo archivio con quegli
+  elementi. L'installer per Windows può aggiungere le voci *Apri con*, del
+  menu contestuale (*Apri*, *Estrai qui*) e di *Invia a*, senza mai cambiare i
+  programmi predefiniti (testato nella CI, non ancora su macchine reali
+  Windows 10/11).
 
 ProZipHL funziona solo in locale: niente telemetria, aggiornamenti remoti o
 servizi in background.
@@ -95,7 +102,7 @@ Archivi multivolume e autoestraenti non sono ancora supportati.
 | AppImage (x86_64, qualsiasi distribuzione con glibc 2.35 o successiva) | Generata nella CI in un container `ubuntu:22.04` con libarchive e le sue librerie incluse; nella CI viene ispezionata e poi apre un archivio ZIP di prova e disegna la finestra su un display virtuale (Xvfb, rendering software) nei container `debian:12`, `fedora:43` e `archlinux:latest`. Non ancora verificata su desktop reali; non firmata; nessun aggiornamento integrato. La libarchive inclusa è quella di Ubuntu 22.04 (3.6.0 con le correzioni di sicurezza di Ubuntu) e riceve correzioni solo con una nuova AppImage di ProZipHL. |
 | Flatpak (x86_64, qualsiasi distribuzione con Flatpak) | Generato nella CI in un container `fedora:43` privilegiato sul runtime Freedesktop 26.08 (che fornisce libarchive), con i test eseguiti dentro la sandbox di compilazione; il pacchetto viene poi installato, ne vengono controllati i permessi (nessun accesso alla rete), apre un archivio ZIP di prova e disegna la finestra su un display virtuale (Xvfb, rendering software), e infine viene rimosso. Non ancora verificato su desktop reali; non presente su Flathub; non firmato. |
 | Altre distribuzioni | Non ancora verificate. La compilazione dai sorgenti dovrebbe funzionare con libarchive installata. |
-| Windows 10/11 x64 | Compilazione e test nella CI su `windows-latest` (Windows Server): test, installer NSIS, ZIP portable, installazione silenziosa, un avvio del programma e disinstallazione. **Non ancora verificato su macchine reali con Windows 10 o 11.** Vedi [docs/install-windows.it.md](docs/install-windows.it.md). |
+| Windows 10/11 x64 | Compilazione e test nella CI su `windows-latest` (Windows Server): test, installer NSIS, ZIP portable, installazione silenziosa, le voci di registro di *Apri con* / menu contestuale / *Invia a*, un avvio del programma, *Estrai qui* su uno ZIP di prova e disinstallazione. **Non ancora verificato su macchine reali con Windows 10 o 11.** Vedi [docs/install-windows.it.md](docs/install-windows.it.md). |
 | macOS, Windows ARM64 | Non ancora supportati. |
 
 Gli eseguibili **non sono firmati digitalmente**.
