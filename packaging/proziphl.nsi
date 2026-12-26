@@ -273,6 +273,8 @@ Section "$(SectionShell)" SecShell
   SetRegView 64
   !insertmacro CONTEXT_MENU_EXTENSIONS ADD_CONTEXT_MENU
   ; "Send to" passes every selected file and folder to one ProZipHL window.
+  ; CreateShortcut does not create the folder, which a new profile may lack.
+  CreateDirectory "$SENDTO"
   CreateShortcut "$SENDTO\$(SendToName).lnk" "$INSTDIR\ProZipHL.exe" "--compress" "$INSTDIR\ProZipHL.exe" 0
 SectionEnd
 
