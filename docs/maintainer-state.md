@@ -77,6 +77,11 @@ run, updated with each run's pull request). Newest entries first in each list.
   on New archive (screenshots checked). Installer script compiled with
   makensis 3.09 -WX using a dummy payload; not run (no Windows/Wine here).
   Windows behaviour verified only by the CI job on the PR.
+- CI fixes on the PR: `CreateDirectory "$SENDTO"` before the shortcut
+  (defensive), and the CI accepts either Send to name: the runner's silent
+  install used English ("New archive with ProZipHL.lnk"), so silent
+  installs follow the Windows display language, not always Italian (guides
+  corrected).
 
 ### 2026-12-25 — run 10 (format tests)
 

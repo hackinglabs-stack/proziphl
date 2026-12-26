@@ -116,7 +116,9 @@ ProZipHL-<version>-Setup-Windows-x64.exe /S /D=C:\Tools\ProZipHL
 ```
 
 `/D=` must be the last argument and must not be quoted, even if the path
-contains spaces. A silent installation uses Italian, adds the *Open with*,
+contains spaces. A silent installation uses the Windows display language if
+it is Italian or English (Italian otherwise; the CI runner, in English, gets
+English), adds the *Open with*,
 context-menu and *Send to* entries and does not create the desktop shortcut.
 
 ## Uninstall

@@ -123,7 +123,9 @@ ProZipHL-<versione>-Setup-Windows-x64.exe /S /D=C:\Strumenti\ProZipHL
 ```
 
 `/D=` deve essere l'ultimo argomento e non va tra virgolette, anche se il
-percorso contiene spazi. L'installazione silenziosa usa l'italiano, aggiunge le
+percorso contiene spazi. L'installazione silenziosa usa la lingua di
+visualizzazione di Windows se è l'italiano o l'inglese (altrimenti l'italiano;
+il runner della CI, in inglese, ottiene l'inglese), aggiunge le
 voci *Apri con*, del menu contestuale e di *Invia a* e non crea il
 collegamento sul desktop.
 
