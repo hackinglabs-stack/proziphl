@@ -82,6 +82,26 @@ pub struct ExtractOptions {
     pub limits: Limits,
 }
 
+impl ExtractOptions {
+    /// The safe defaults used by "Extract here": a new subfolder named after
+    /// the archive, next to it, keeping the folder structure, never replacing
+    /// existing files and with the default resource limits.
+    pub fn next_to(archive: &Path) -> Self {
+        let destination = archive
+            .parent()
+            .filter(|path| !path.as_os_str().is_empty())
+            .unwrap_or(Path::new("."))
+            .to_path_buf();
+        Self {
+            destination,
+            subfolder: true,
+            keep_folders: true,
+            conflict: Conflict::Skip,
+            limits: Limits::default(),
+        }
+    }
+}
+
 /// Resource caps applied while extracting, to stop decompression bombs from
 /// exhausting disk space or memory. Sizes are counted on the bytes actually
 /// produced by the decoder, never on the sizes declared in entry headers,
@@ -244,6 +264,9 @@ fn limit_exceeded(message: String) -> io::Error {
 pub struct Extraction {
     pub written: usize,
     pub skipped: usize,
+    /// The folder the entries were extracted into (the destination, or the
+    /// subfolder created in it).
+    pub folder: PathBuf,
 }
 
 #[cfg(target_os = "linux")]
@@ -829,7 +852,10 @@ pub fn extract(
         root.push(folder.unwrap_or_else(|| PathBuf::from("Archivio estratto")));
         ensure_directory(&root)?;
     }
-    let mut summary = Extraction::default();
+    let mut summary = Extraction {
+        folder: root.clone(),
+        ..Extraction::default()
+    };
     while let Some(item) = reader.next()? {
         if selection.is_some_and(|items| !items.contains(&item.index)) {
             reader.skip()?;
@@ -1414,6 +1440,42 @@ mod tests {
         assert_eq!(
             fs::read_to_string(destination.join("note.txt")).unwrap(),
             "from archive"
+        );
+    }
+
+    #[test]
+    fn extract_here_uses_a_new_subfolder_and_never_overwrites() {
+        let scratch = Scratch::new("here");
+        let archive = scratch.0.join("Foto è.zip");
+        hostile_zip(
+            &archive,
+            &[("note.txt", "from archive"), ("../escape.txt", "evil")],
+        );
+        let options = ExtractOptions::next_to(&archive);
+        assert_eq!(options.destination, scratch.0);
+        assert!(options.subfolder && options.keep_folders);
+        assert!(options.conflict == Conflict::Skip);
+        assert_eq!(options.limits, Limits::default());
+
+        let summary = extract(&archive, "", None, &options).unwrap();
+        let folder = fs::canonicalize(&scratch.0).unwrap().join("Foto è");
+        assert_eq!(summary.folder, folder);
+        assert_eq!((summary.written, summary.skipped), (1, 1));
+        assert!(!scratch.0.join("escape.txt").exists());
+        fs::write(folder.join("note.txt"), "edited by the user").unwrap();
+
+        // Running "Extract here" again must keep the user's changes.
+        let summary = extract(&archive, "", None, &options).unwrap();
+        assert_eq!((summary.written, summary.skipped), (0, 2));
+        assert_eq!(
+            fs::read_to_string(folder.join("note.txt")).unwrap(),
+            "edited by the user"
+        );
+
+        // A bare file name extracts into the current directory, not "".
+        assert_eq!(
+            ExtractOptions::next_to(Path::new("a.zip")).destination,
+            PathBuf::from(".")
         );
     }
 

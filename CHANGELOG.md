@@ -8,6 +8,28 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Windows Explorer integration in the installer, as two optional components
+  (ticked by default, per-user under `HKCU\Software\Classes`): ProZipHL in
+  the *Open with* list of every extension it opens; *Open with ProZipHL* and
+  *Extract here into a new folder* in the context menu of archive files
+  (classic menu, under *Show more options* on Windows 11); and a *Send to →
+  New archive with ProZipHL* shortcut for any selection of files and folders.
+  The installer never changes the default program of a file type; an update
+  removes the entries the user unticks, and the uninstaller removes only
+  ProZipHL's own values. The Windows CI job checks the registry entries and
+  commands, runs *Extract here* on a ZIP with accented names and checks that
+  uninstalling keeps another program's *Open with* entry. Not yet tried in
+  File Explorer on real Windows 10/11 machines.
+- Command-line actions, used by the Windows entries and available everywhere:
+  `--extract-here ARCHIVE` (extracts into a new folder named after the
+  archive, next to it, with *Skip* for existing files and the usual limits,
+  then shows the archive; asks for the password when needed) and
+  `--compress PATH...` (opens *New archive* with those items). Unknown
+  options and ambiguous combinations are now rejected with a message.
+  Tests cover the parser, the "extract here" defaults (including a hostile
+  `../` entry and a second run that must not overwrite user changes) and a
+  check that the installer's extension list matches the program's.
+
 - Tests for the formats ProZipHL opens but cannot create: single-stream GZ,
   BZ2, XZ and Zstandard files, ISO 9660 images (Rock Ridge / Joliet names),
   CPIO (newc) and AR archives are listed, verified and extracted byte for
@@ -68,6 +90,9 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Extracting an archive opened through a bare file name (for example
+  `proziphl a.zip` from a terminal) no longer proposes an empty destination
+  folder.
 - Archives with non-ASCII entry names (for example `città.txt` in a ZIP made
   by another program) could not be opened, and 7Z archives created from the
   window could lose such names, when ProZipHL ran on X11 in a session without

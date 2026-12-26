@@ -30,6 +30,12 @@ ProZipHL is an open-source desktop archive manager written in Rust, built on
 - **Modify** ZIP and 7Z archives by adding or removing entries; the original is
   replaced only after the new archive has been written successfully.
 - **Preview** UTF-8 text files inside an archive (first 256 KiB).
+- **Command line and Windows Explorer**: `proziphl --extract-here ARCHIVE`
+  extracts into a new folder next to the archive without replacing anything,
+  `proziphl --compress PATH...` starts a new archive with those items. The
+  Windows installer can add *Open with*, context-menu (*Open*, *Extract here*)
+  and *Send to* entries, never changing your default programs (tested in CI,
+  not yet on real Windows 10/11 machines).
 
 ProZipHL works entirely offline: no telemetry, no remote updates, no
 background services.
@@ -90,7 +96,7 @@ Multi-volume archives and self-extracting archives are not supported yet.
 | AppImage (x86_64, any distribution with glibc 2.35 or newer) | Built in CI in an `ubuntu:22.04` container with libarchive and its libraries bundled; in CI it is inspected and then opens a test ZIP archive and draws its window on a virtual display (Xvfb, software rendering) in `debian:12`, `fedora:43` and `archlinux:latest` containers. Not yet verified on real desktops; not signed; no built-in updates. The bundled libarchive is the Ubuntu 22.04 build (3.6.0 with Ubuntu's security fixes) and only gets fixes with a new ProZipHL AppImage. |
 | Flatpak (x86_64, any distribution with Flatpak) | Built in CI in a privileged `fedora:43` container on the Freedesktop 26.08 runtime (which provides libarchive), with the test suite run inside the build sandbox; the bundle is then installed, its permissions checked (no network access), a test ZIP archive opened and the window drawn on a virtual display (Xvfb, software rendering), and it is removed. Not yet verified on real desktops; not on Flathub; not signed. |
 | Other distributions | Not verified yet. Building from source should work with libarchive installed. |
-| Windows 10/11 x64 | Built and tested in CI on `windows-latest` (Windows Server): tests, NSIS installer, portable ZIP, silent install, one start of the program and uninstall. **Not yet verified on real Windows 10 or 11 machines.** See [docs/install-windows.md](docs/install-windows.md). |
+| Windows 10/11 x64 | Built and tested in CI on `windows-latest` (Windows Server): tests, NSIS installer, portable ZIP, silent install, the *Open with* / context-menu / *Send to* registry entries, one start of the program, *Extract here* on a test ZIP and uninstall. **Not yet verified on real Windows 10 or 11 machines.** See [docs/install-windows.md](docs/install-windows.md). |
 | macOS, Windows ARM64 | Not supported yet. |
 
 Executables are **not code-signed**.

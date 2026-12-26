@@ -22,10 +22,13 @@ cross-platform support and safety.
 1. **Windows on real machines**: verify the installer and the portable ZIP on
    real Windows 10 and Windows 11 x64 machines (install, open/create/extract,
    update, uninstall) and record the results. The CI part is done (see above).
-2. **Windows installer, next steps**: optional file associations and an
-   Explorer context menu (compress / extract), each with a clean uninstall.
-   NSIS is kept because it is already in place, supports per-user installs
-   without admin rights and can be built on Linux and Windows.
+2. **Windows installer, next steps**: the optional *Open with* entries, the
+   Explorer context menu (*Open*, *Extract here*) and *Send to → New archive*
+   are done and tested in CI (registry, commands, clean uninstall); still to
+   do: try them in File Explorer on real Windows 10/11 machines, and an
+   *Extract to…* entry that asks for the folder. NSIS is kept because it is
+   already in place, supports per-user installs without admin rights and can
+   be built on Linux and Windows.
 3. **Decompression-bomb limits**: done in the code (total size, compression
    ratio and entry count, with tests), plus a free-disk-space reserve
    (256 MiB, checked before each file and every 32 MiB written). Still to do:

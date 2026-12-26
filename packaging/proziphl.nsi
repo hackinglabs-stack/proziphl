@@ -12,6 +12,9 @@ Unicode true
 !define WEBSITE "https://github.com/hackinglabs-stack/proziphl"
 !define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ProZipHL"
 !define LANGUAGE_KEY "Software\Hacking Labs\ProZipHL"
+!define CLASSES "Software\Classes"
+!define PROGID "ProZipHL.Archive"
+!define APP_KEY "Software\Classes\Applications\ProZipHL.exe"
 
 Name "ProZipHL ${VERSION}"
 OutFile "${OUTPUT}"
@@ -66,6 +69,123 @@ LangString SectionDesktop ${LANG_ITALIAN} "Collegamento sul desktop"
 LangString SectionDesktop ${LANG_ENGLISH} "Desktop shortcut"
 LangString UninstallName ${LANG_ITALIAN} "Rimuovi ProZipHL"
 LangString UninstallName ${LANG_ENGLISH} "Uninstall ProZipHL"
+LangString SectionOpenWith ${LANG_ITALIAN} "Proponi ProZipHL in $\"Apri con$\" per gli archivi"
+LangString SectionOpenWith ${LANG_ENGLISH} "Offer ProZipHL in $\"Open with$\" for archives"
+LangString SectionShell ${LANG_ITALIAN} "Menu contestuale di Esplora file e $\"Invia a$\""
+LangString SectionShell ${LANG_ENGLISH} "File Explorer context menu and $\"Send to$\""
+LangString ArchiveType ${LANG_ITALIAN} "Archivio compresso"
+LangString ArchiveType ${LANG_ENGLISH} "Compressed archive"
+LangString VerbOpen ${LANG_ITALIAN} "Apri con ProZipHL"
+LangString VerbOpen ${LANG_ENGLISH} "Open with ProZipHL"
+LangString VerbExtractHere ${LANG_ITALIAN} "Estrai qui in una nuova cartella (ProZipHL)"
+LangString VerbExtractHere ${LANG_ENGLISH} "Extract here into a new folder (ProZipHL)"
+LangString SendToName ${LANG_ITALIAN} "Nuovo archivio con ProZipHL"
+LangString SendToName ${LANG_ENGLISH} "New archive with ProZipHL"
+
+; Shell integration. Nothing here changes the default program of any file
+; type: Windows 10/11 leave that choice to the user. "Open with" lists every
+; extension ProZipHL opens (src/interface.rs EXTENSIONS; a test keeps the two
+; lists equal); the context menu is added only for plain archive formats, not
+; for documents and packages that happen to be ZIP files (EPUB, JAR, APK...).
+!macro OPEN_WITH_EXTENSIONS MACRO
+  !insertmacro ${MACRO} zip
+  !insertmacro ${MACRO} 7z
+  !insertmacro ${MACRO} rar
+  !insertmacro ${MACRO} tar
+  !insertmacro ${MACRO} gz
+  !insertmacro ${MACRO} tgz
+  !insertmacro ${MACRO} bz2
+  !insertmacro ${MACRO} tbz
+  !insertmacro ${MACRO} tbz2
+  !insertmacro ${MACRO} xz
+  !insertmacro ${MACRO} txz
+  !insertmacro ${MACRO} lzma
+  !insertmacro ${MACRO} zst
+  !insertmacro ${MACRO} lz4
+  !insertmacro ${MACRO} iso
+  !insertmacro ${MACRO} lzh
+  !insertmacro ${MACRO} lha
+  !insertmacro ${MACRO} arj
+  !insertmacro ${MACRO} cab
+  !insertmacro ${MACRO} cpio
+  !insertmacro ${MACRO} deb
+  !insertmacro ${MACRO} rpm
+  !insertmacro ${MACRO} xar
+  !insertmacro ${MACRO} jar
+  !insertmacro ${MACRO} xpi
+  !insertmacro ${MACRO} war
+  !insertmacro ${MACRO} apk
+  !insertmacro ${MACRO} epub
+  !insertmacro ${MACRO} cbz
+  !insertmacro ${MACRO} cbr
+!macroend
+
+!macro CONTEXT_MENU_EXTENSIONS MACRO
+  !insertmacro ${MACRO} zip
+  !insertmacro ${MACRO} 7z
+  !insertmacro ${MACRO} rar
+  !insertmacro ${MACRO} tar
+  !insertmacro ${MACRO} gz
+  !insertmacro ${MACRO} tgz
+  !insertmacro ${MACRO} bz2
+  !insertmacro ${MACRO} tbz
+  !insertmacro ${MACRO} tbz2
+  !insertmacro ${MACRO} xz
+  !insertmacro ${MACRO} txz
+  !insertmacro ${MACRO} lzma
+  !insertmacro ${MACRO} zst
+  !insertmacro ${MACRO} lz4
+  !insertmacro ${MACRO} lzh
+  !insertmacro ${MACRO} lha
+  !insertmacro ${MACRO} arj
+  !insertmacro ${MACRO} cab
+  !insertmacro ${MACRO} cpio
+!macroend
+
+!macro ADD_OPEN_WITH EXT
+  WriteRegStr HKCU "${CLASSES}\.${EXT}\OpenWithProgids" "${PROGID}" ""
+  WriteRegStr HKCU "${APP_KEY}\SupportedTypes" ".${EXT}" ""
+!macroend
+
+; Removes only ProZipHL's own value: other programs' entries and the user's
+; default program for the extension are left untouched.
+!macro REMOVE_OPEN_WITH EXT
+  DeleteRegValue HKCU "${CLASSES}\.${EXT}\OpenWithProgids" "${PROGID}"
+  DeleteRegKey /ifnosubkeys /ifnovalues HKCU "${CLASSES}\.${EXT}\OpenWithProgids"
+!macroend
+
+!macro ADD_CONTEXT_MENU EXT
+  WriteRegStr HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.Open" "MUIVerb" "$(VerbOpen)"
+  WriteRegStr HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.Open" "Icon" "$INSTDIR\ProZipHL.exe,0"
+  WriteRegStr HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.Open\command" "" '"$INSTDIR\ProZipHL.exe" "%1"'
+  WriteRegStr HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.ExtractHere" "MUIVerb" "$(VerbExtractHere)"
+  WriteRegStr HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.ExtractHere" "Icon" "$INSTDIR\ProZipHL.exe,0"
+  WriteRegStr HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.ExtractHere\command" "" '"$INSTDIR\ProZipHL.exe" --extract-here "%1"'
+!macroend
+
+!macro REMOVE_CONTEXT_MENU EXT
+  DeleteRegKey HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.Open"
+  DeleteRegKey HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.ExtractHere"
+  DeleteRegKey /ifnosubkeys /ifnovalues HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell"
+  DeleteRegKey /ifnosubkeys /ifnovalues HKCU "${CLASSES}\SystemFileAssociations\.${EXT}"
+!macroend
+
+; Used by the uninstaller and at the start of every installation, so that an
+; update in which the user unticks an option really removes it.
+!macro REMOVE_SHELL_INTEGRATION
+  !insertmacro OPEN_WITH_EXTENSIONS REMOVE_OPEN_WITH
+  !insertmacro CONTEXT_MENU_EXTENSIONS REMOVE_CONTEXT_MENU
+  DeleteRegKey HKCU "${CLASSES}\${PROGID}"
+  DeleteRegKey HKCU "${APP_KEY}"
+  ; Both languages: an update may switch the installer language.
+  Delete "$SENDTO\Nuovo archivio con ProZipHL.lnk"
+  Delete "$SENDTO\New archive with ProZipHL.lnk"
+!macroend
+
+; Tells File Explorer that file associations changed (SHCNE_ASSOCCHANGED).
+!macro NOTIFY_SHELL
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
+!macroend
 
 ; Refuses to replace or remove ProZipHL.exe while it is running: an open file
 ; would otherwise be left half-updated. ProZipHL.exe is opened for writing;
@@ -114,6 +234,7 @@ Section "$(SectionProgram)" SecProgram
   SetOutPath "$INSTDIR\Licenze"
   File /r "${PAYLOAD}\Licenze\*"
   SetOutPath "$INSTDIR"
+  !insertmacro REMOVE_SHELL_INTEGRATION
   CreateShortcut "$SMPROGRAMS\ProZipHL.lnk" "$INSTDIR\ProZipHL.exe" "" "$INSTDIR\ProZipHL.exe" 0
   WriteUninstaller "$INSTDIR\Rimuovi-ProZipHL.exe"
 
@@ -132,11 +253,40 @@ Section "$(SectionProgram)" SecProgram
   WriteRegDWORD HKCU "${UNINSTALL_KEY}" "EstimatedSize" $0
 SectionEnd
 
+; Optional and ticked by default: it only adds ProZipHL to the "Open with"
+; list; the default program of each extension stays the user's choice.
+Section "$(SectionOpenWith)" SecOpenWith
+  SetRegView 64
+  WriteRegStr HKCU "${CLASSES}\${PROGID}" "" "$(ArchiveType)"
+  WriteRegStr HKCU "${CLASSES}\${PROGID}\DefaultIcon" "" "$INSTDIR\ProZipHL.exe,0"
+  WriteRegStr HKCU "${CLASSES}\${PROGID}\shell\open\command" "" '"$INSTDIR\ProZipHL.exe" "%1"'
+  WriteRegStr HKCU "${APP_KEY}" "FriendlyAppName" "ProZipHL"
+  WriteRegStr HKCU "${APP_KEY}\DefaultIcon" "" "$INSTDIR\ProZipHL.exe,0"
+  WriteRegStr HKCU "${APP_KEY}\shell\open\command" "" '"$INSTDIR\ProZipHL.exe" "%1"'
+  !insertmacro OPEN_WITH_EXTENSIONS ADD_OPEN_WITH
+SectionEnd
+
+; Optional and ticked by default. On Windows 11 these entries appear under
+; "Show more options" (the classic menu).
+Section "$(SectionShell)" SecShell
+  SetShellVarContext current
+  SetRegView 64
+  !insertmacro CONTEXT_MENU_EXTENSIONS ADD_CONTEXT_MENU
+  ; "Send to" passes every selected file and folder to one ProZipHL window.
+  ; CreateShortcut does not create the folder, which a new profile may lack.
+  CreateDirectory "$SENDTO"
+  CreateShortcut "$SENDTO\$(SendToName).lnk" "$INSTDIR\ProZipHL.exe" "--compress" "$INSTDIR\ProZipHL.exe" 0
+SectionEnd
+
 ; Optional and unchecked by default.
 Section /o "$(SectionDesktop)" SecDesktop
   SetShellVarContext current
   CreateShortcut "$DESKTOP\ProZipHL.lnk" "$INSTDIR\ProZipHL.exe" "" "$INSTDIR\ProZipHL.exe" 0
 SectionEnd
+
+Function .onInstSuccess
+  !insertmacro NOTIFY_SHELL
+FunctionEnd
 
 Function un.onInit
   SetRegView 64
@@ -149,6 +299,8 @@ Section "Uninstall"
   !insertmacro CHECK_NOT_RUNNING
   Delete "$SMPROGRAMS\ProZipHL.lnk"
   Delete "$DESKTOP\ProZipHL.lnk"
+  !insertmacro REMOVE_SHELL_INTEGRATION
+  !insertmacro NOTIFY_SHELL
   Delete "$INSTDIR\ProZipHL.exe"
   !include "${DLL_REMOVE}"
   Delete "$INSTDIR\Rimuovi-ProZipHL.exe"
