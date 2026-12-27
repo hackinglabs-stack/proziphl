@@ -3,7 +3,7 @@
 Persistent state of the autonomous maintainer runs (read at the start of each
 run, updated with each run's pull request). Newest entries first in each list.
 
-## Current status (2026-12-26)
+## Current status (2026-12-27)
 
 - Version on `main`: 1.0.1. Release `v1.0.1` (2026-12-18): `.deb`, Windows
   installer `ProZipHL-1.0.1-Setup-Windows-x64.exe` and portable ZIP, all built
@@ -20,8 +20,8 @@ run, updated with each run's pull request). Newest entries first in each list.
   container job (tests, `.rpm` build, install, Xvfb start, remove) was added
   in run 5 (PR #13, merged; CI on `main` 3f1cc39 green on all 6 jobs).
 - Branch protection on `main`: none (reported to the owner).
-- Open PRs from others: none. #11 by @vashisht-k merged in run 7
-  (squash 07d24a6, closed #10).
+- Open PRs from others: none. #22 by @vashisht-k merged in run 12
+  (squash a9a2588, closed #12); #11 (same author) merged in run 7.
 - Open issues from others: none.
 - AppImage (run 8): `packaging/build-appimage.sh` (Ubuntu 22.04 build,
   linuxdeploy 1-alpha-20251107-1 + appimagetool 1.9.1 + type2-runtime
@@ -50,7 +50,9 @@ run, updated with each run's pull request). Newest entries first in each list.
   never the default program; removed at the start of each install (so
   unticking works on update) and by the uninstaller (own values only).
   CLI: `--extract-here ARCHIVE`, `--compress PATH...` (`parse_args` in
-  `src/main.rs`). Extension lists in `proziphl.nsi` checked against
+  `src/main.rs`). Run 12 added "Extract to..." (`--extract-to ARCHIVE`:
+  opens the archive with the extraction dialog shown; `Job::Open {
+  then_extract }`). Extension lists in `proziphl.nsi` checked against
   `EXTENSIONS` by a unit test. Not yet clicked in Explorer on real
   Windows 10/11.
 - Extraction has decompression-bomb limits (`archive::Limits`: 1 TiB total,
@@ -58,6 +60,31 @@ run, updated with each run's pull request). Newest entries first in each list.
   reserve (run 6), not yet adjustable in the UI.
 
 ## Run log
+
+### 2026-12-27 — run 12 (PR #22 merged, "Extract to..." entry)
+
+- PR #22 (@vashisht-k, closes good first issue #12): full diff read (one
+  test in `src/archive.rs`, no deps/workflows). Local checks on the head
+  (already based on current `main`): fmt, clippy -D warnings, 31 tests
+  (also LC_ALL=C). CI on the head green on all 12 jobs. Review APPROVE,
+  merged (squash a9a2588), thank-you comment. No blocking or issue-worthy
+  non-blocking points; the PK\x03\x04 signature assert promised in the
+  review was added in the run-12 PR.
+- Note for the owner: the owner's e-mail reply on issue #12 (14:12 UTC
+  comment) published the full e-mail signature (phone numbers, addresses,
+  tax code); a clean duplicate comment exists. Suggested to delete the
+  e-mail one (owner decision; not touched).
+- Roadmap: Windows Explorer "Extract to... (ProZipHL)" + `--extract-to`
+  (dialog opens after the archive is listed; nothing written before
+  "Estrai"). 3 new headless interface tests (34 total); mutation check:
+  the main test fails without the dialog line. Command line rejects a
+  repeated action option. Windows CI job checks the verb, runs
+  `--extract-to` and checks uninstall. Installer script compiled with
+  makensis 3.09 -WX (dummy payload; ASCII "..." in the verb names because
+  the .nsi has no BOM). GUI under Xvfb with LANG=C/LC_ALL=C: dialog shown
+  over "Prova è.zip", nothing extracted (screenshot checked).
+- New good first issue #23 (RPM smoke test opens an archive). Open good
+  first issues: #2, #3, #5, #23 (4).
 
 ### 2026-12-26 — run 11 (Windows Explorer integration)
 
@@ -261,7 +288,9 @@ run, updated with each run's pull request). Newest entries first in each list.
 
 1. Windows: ask testers to verify on real Windows 10/11 (installer,
    Explorer entries); then publish the Windows files with a release.
-   Possible next step: an "Extract to..." entry that asks for the folder.
+   "Extract to..." done (run 12). Possible next: "Compress to ZIP/7Z here"
+   one-click entries, or a Linux file-manager action (Nautilus/Dolphin
+   service menu) for Extract here / Extract to.
 2. Decompression limits: UI settings (free-space reserve done in run 6).
 3. Format tests: single streams, ISO, CPIO, AR, hostile TAR done (run 10).
    Left: TAR family (#5, good first issue), LZ4, CAB, LZH, RAR fixture.

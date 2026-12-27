@@ -8,6 +8,16 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- *Extract to… (ProZipHL)* in the Windows Explorer context menu of archive
+  files (same installer component as *Extract here*) and the matching
+  `--extract-to ARCHIVE` command-line option: the archive opens with the
+  extraction window already shown, so the user picks the destination folder
+  and the options (subfolder, folder structure, *Skip* / *Replace*); nothing
+  is written before *Extract* is pressed. The Windows CI job checks the new
+  registry entry and command, runs `--extract-to` on a ZIP with an accented
+  name (nothing must be extracted) and checks that uninstalling removes the
+  entry. New tests drive the window's start-up without drawing it. Not yet
+  tried in File Explorer on real Windows 10/11 machines.
 - Windows Explorer integration in the installer, as two optional components
   (ticked by default, per-user under `HKCU\Software\Classes`): ProZipHL in
   the *Open with* list of every extension it opens; *Open with ProZipHL* and
@@ -75,6 +85,16 @@ and the project follows [Semantic Versioning](https://semver.org/).
   published in the AUR.
 - Test that *Verify* reports corrupted ZIP and 7Z archives, by @vashisht-k
   in [#11](https://github.com/hackinglabs-stack/proziphl/pull/11).
+
+### Changed
+
+- The corrupted-ZIP test reads the payload offset from the local file
+  header's name and extra-field lengths, so the corruption always lands in
+  the compressed data, by @vashisht-k in
+  [#22](https://github.com/hackinglabs-stack/proziphl/pull/22). A follow-up
+  asserts the local-header signature first.
+- The command line now rejects a repeated action option (for example
+  `--extract-here` twice) instead of ignoring the repetition.
 - RPM package for Fedora and compatible distributions
   (`packaging/build-rpm.sh`). A new CI job builds it in a `fedora:43`
   container, runs the test suite there (also in a non-UTF-8 locale), installs

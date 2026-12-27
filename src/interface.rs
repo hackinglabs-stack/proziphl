@@ -29,6 +29,9 @@ pub enum Launch {
     /// Extract an archive into a new folder next to it, never replacing
     /// existing files, then show its contents.
     ExtractHere(PathBuf),
+    /// Open an archive and show the extraction window at once, so that the
+    /// user chooses the destination folder and the options.
+    ExtractTo(PathBuf),
     /// Start a new archive with these files and folders.
     Compress(Vec<PathBuf>),
 }
@@ -74,6 +77,8 @@ enum Job {
     Open {
         path: PathBuf,
         password: String,
+        /// Show the extraction window once the archive is open.
+        then_extract: bool,
     },
     Create {
         paths: Vec<PathBuf>,
@@ -129,7 +134,7 @@ enum Outcome {
 impl Job {
     fn run(&self) -> io::Result<Outcome> {
         match self {
-            Self::Open { path, password } => Self::open(path, password, None),
+            Self::Open { path, password, .. } => Self::open(path, password, None),
             Self::Create {
                 paths,
                 destination,
@@ -360,6 +365,14 @@ impl ProZip {
                         if matches!(job, Job::Create { .. }) {
                             self.draft = Draft::default();
                         }
+                        if let Job::Open {
+                            path,
+                            then_extract: true,
+                            ..
+                        } = &job
+                        {
+                            self.dialog = Some(Dialog::Extraction(ExtractOptions::next_to(path)));
+                        }
                         if let Some(message) = message {
                             self.notice = Some((message, false));
                         }
@@ -432,6 +445,7 @@ impl ProZip {
                 Job::Open {
                     path,
                     password: String::new(),
+                    then_extract: false,
                 },
                 false,
             ),
@@ -575,6 +589,15 @@ impl ProZip {
                     Job::ExtractHere {
                         path,
                         password: String::new(),
+                    },
+                    false,
+                ),
+                Launch::ExtractTo(path) => self.start(
+                    ctx,
+                    Job::Open {
+                        path,
+                        password: String::new(),
+                        then_extract: true,
                     },
                     false,
                 ),
@@ -1622,7 +1645,80 @@ fn size_label(bytes: u64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::EXTENSIONS;
+    use super::{Dialog, EXTENSIONS, Launch, Page, ProZip};
+    use crate::archive::{self, Format};
+    use eframe::egui;
+    use std::path::{Path, PathBuf};
+    use std::time::{Duration, Instant};
+
+    /// Runs the window's start-up request and waits for its background job,
+    /// without drawing anything.
+    fn launch(initial: Launch) -> ProZip {
+        let ctx = egui::Context::default();
+        let mut app = ProZip::new(None, initial);
+        app.input(&ctx);
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while app.pending.is_some() {
+            assert!(Instant::now() < deadline, "the job did not finish");
+            std::thread::sleep(Duration::from_millis(5));
+            app.poll(&ctx);
+        }
+        app
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("proziphl-interface-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn sample_zip(dir: &Path) -> PathBuf {
+        let input = dir.join("città.txt");
+        std::fs::write(&input, "ciao").unwrap();
+        let zip = dir.join("Prova è.zip");
+        archive::create(&[input], &zip, Format::Zip, 5, "").unwrap();
+        zip
+    }
+
+    #[test]
+    fn extract_to_opens_the_archive_and_asks_for_the_destination() {
+        let dir = scratch("extract-to");
+        let zip = sample_zip(&dir);
+        let app = launch(Launch::ExtractTo(zip.clone()));
+        assert!(app.page == Page::Archive);
+        assert_eq!(app.opened.as_ref().map(|opened| &opened.path), Some(&zip));
+        match &app.dialog {
+            Some(Dialog::Extraction(options)) => {
+                assert_eq!(options.destination, dir);
+                assert!(options.subfolder);
+            }
+            _ => panic!("the extraction window is not shown"),
+        }
+        // Nothing is written before the user confirms.
+        assert!(!dir.join("Prova è").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn open_does_not_show_the_extraction_window() {
+        let dir = scratch("open");
+        let zip = sample_zip(&dir);
+        let app = launch(Launch::Open(zip));
+        assert!(app.page == Page::Archive);
+        assert!(app.dialog.is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn extract_to_reports_an_archive_that_does_not_open() {
+        let dir = scratch("extract-to-missing");
+        let app = launch(Launch::ExtractTo(dir.join("missing.zip")));
+        assert!(app.dialog.is_none());
+        assert!(matches!(&app.notice, Some((_, true))));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     /// The extensions listed in one `!macro NAME MACRO` block of the Windows
     /// installer script.

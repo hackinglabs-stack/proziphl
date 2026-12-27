@@ -358,7 +358,8 @@ jobs:
           Write-Output "Installed $($entry.DisplayName) $($entry.DisplayVersion) in $dir"
 
           # "Open with", context menu and "Send to" (ticked by default).
-          foreach ($path in $progid, $application, "$verbs\ProZipHL.Open", "$verbs\ProZipHL.ExtractHere") {
+          foreach ($path in $progid, $application, "$verbs\ProZipHL.Open", "$verbs\ProZipHL.ExtractHere",
+                           "$verbs\ProZipHL.ExtractTo") {
             if (-not (Test-Path $path)) { throw "Missing after install: $path" }
           }
           $sendto = @($sendtoNames | Where-Object { Test-Path $_ })
@@ -370,6 +371,8 @@ jobs:
           if (Test-Path "$classes\SystemFileAssociations\.epub\shell\ProZipHL.ExtractHere") { throw 'Context menu added to .epub' }
           $command = (Get-ItemProperty "$verbs\ProZipHL.ExtractHere\command").'(default)'
           if ($command -ne "`"$dir\ProZipHL.exe`" --extract-here `"%1`"") { throw "Wrong extract command: $command" }
+          $command = (Get-ItemProperty "$verbs\ProZipHL.ExtractTo\command").'(default)'
+          if ($command -ne "`"$dir\ProZipHL.exe`" --extract-to `"%1`"") { throw "Wrong extract-to command: $command" }
           $command = (Get-ItemProperty "$progid\shell\open\command").'(default)'
           if ($command -ne "`"$dir\ProZipHL.exe`" `"%1`"") { throw "Wrong open command: $command" }
           $link = (New-Object -ComObject WScript.Shell).CreateShortcut($sendto)
@@ -399,6 +402,14 @@ jobs:
           Set-Content "$work\src\città.txt" 'ciao' -Encoding utf8
           $zip = "$work\Prova è.zip"
           Compress-Archive "$work\src\città.txt" $zip
+          # "Extract to...": the archive opens with the extraction window
+          # shown; nothing is written until the user confirms.
+          $shot = Join-Path $env:RUNNER_TEMP 'proziphl-extract-to.png'
+          $app = Start-Process "$gui\ProZipHL.exe" -ArgumentList '--extract-to', "`"$zip`"", '--screenshot', "`"$shot`"" -PassThru
+          if (-not $app.WaitForExit(120000)) { $app.Kill(); throw 'Extract to did not finish in 120 s' }
+          if ($app.ExitCode -ne 0) { throw "Extract to exit code $($app.ExitCode)" }
+          if (Test-Path "$work\Prova è") { throw 'Extract to wrote files before the user confirmed' }
+          Copy-Item $shot dist\
           $shot = Join-Path $env:RUNNER_TEMP 'proziphl-extract-here.png'
           $app = Start-Process "$gui\ProZipHL.exe" -ArgumentList '--extract-here', "`"$zip`"", '--screenshot', "`"$shot`"" -PassThru
           if (-not $app.WaitForExit(120000)) { $app.Kill(); throw 'Extract here did not finish in 120 s' }
@@ -411,7 +422,7 @@ jobs:
           # The uninstaller restarts itself from a temporary copy: wait for it.
           for ($i = 0; $i -lt 60 -and (Test-Path $dir); $i++) { Start-Sleep -Seconds 1 }
           foreach ($path in @($dir, $menu, $key, $progid, $application, "$verbs\ProZipHL.Open",
-                              "$verbs\ProZipHL.ExtractHere") + $sendtoNames) {
+                              "$verbs\ProZipHL.ExtractHere", "$verbs\ProZipHL.ExtractTo") + $sendtoNames) {
             if (Test-Path $path) { throw "Left behind after uninstall: $path" }
           }
           $owp = Get-ItemProperty "$classes\.zip\OpenWithProgids"

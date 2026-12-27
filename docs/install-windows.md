@@ -85,6 +85,7 @@ app** → ProZipHL → **Always**).
 | --- | --- | --- |
 | Right-click an archive (ZIP, 7Z, RAR, TAR, GZ, BZ2, XZ, ZST, LZ4, CAB, CPIO, LZH/LHA, ARJ and the TAR short forms) | **Open with ProZipHL** | Opens the archive in ProZipHL. |
 | Same | **Extract here into a new folder (ProZipHL)** | Extracts everything into a new folder named after the archive, next to it, with the same protections as the normal extraction (no writes outside that folder, decompression-bomb limits) and **without replacing** files that already exist there; then shows the archive. If the archive is password-protected, ProZipHL asks for the password. |
+| Same | **Extract to... (ProZipHL)** | Opens the archive with the extraction window already shown: choose the destination folder, whether to create a subfolder named after the archive, whether to keep the folder structure and what to do with files that already exist (*Skip* is the default). Nothing is written until you press **Estrai** (*Extract*). |
 | Right-click files or folders → **Send to** | **New archive with ProZipHL** | Opens ProZipHL on *New archive* with every selected item already added. |
 | **Open with** list of every extension ProZipHL opens | **ProZipHL** | Lets you choose ProZipHL for that file type. |
 
@@ -99,6 +100,7 @@ The same actions are available from a command prompt:
 ```bat
 ProZipHL.exe archive.zip
 ProZipHL.exe --extract-here archive.zip
+ProZipHL.exe --extract-to archive.zip
 ProZipHL.exe --compress file1.txt folder2
 ```
 
@@ -149,7 +151,7 @@ folder.
 ## Known limitations on Windows
 
 - The *Open with*, context-menu and *Send to* entries are tested in CI on
-  Windows Server (registry entries, the exact commands, *Extract here* on a
+  Windows Server (registry entries, the exact commands, *Extract to…* and *Extract here* on a
   ZIP with an accented name, clean removal) but **not yet clicked in File
   Explorer on real Windows 10 or 11 machines**. Feedback is welcome.
 - The context menu uses classic entries, so on Windows 11 it is under

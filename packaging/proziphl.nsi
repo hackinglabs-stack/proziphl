@@ -79,6 +79,8 @@ LangString VerbOpen ${LANG_ITALIAN} "Apri con ProZipHL"
 LangString VerbOpen ${LANG_ENGLISH} "Open with ProZipHL"
 LangString VerbExtractHere ${LANG_ITALIAN} "Estrai qui in una nuova cartella (ProZipHL)"
 LangString VerbExtractHere ${LANG_ENGLISH} "Extract here into a new folder (ProZipHL)"
+LangString VerbExtractTo ${LANG_ITALIAN} "Estrai in... (ProZipHL)"
+LangString VerbExtractTo ${LANG_ENGLISH} "Extract to... (ProZipHL)"
 LangString SendToName ${LANG_ITALIAN} "Nuovo archivio con ProZipHL"
 LangString SendToName ${LANG_ENGLISH} "New archive with ProZipHL"
 
@@ -161,11 +163,15 @@ LangString SendToName ${LANG_ENGLISH} "New archive with ProZipHL"
   WriteRegStr HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.ExtractHere" "MUIVerb" "$(VerbExtractHere)"
   WriteRegStr HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.ExtractHere" "Icon" "$INSTDIR\ProZipHL.exe,0"
   WriteRegStr HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.ExtractHere\command" "" '"$INSTDIR\ProZipHL.exe" --extract-here "%1"'
+  WriteRegStr HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.ExtractTo" "MUIVerb" "$(VerbExtractTo)"
+  WriteRegStr HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.ExtractTo" "Icon" "$INSTDIR\ProZipHL.exe,0"
+  WriteRegStr HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.ExtractTo\command" "" '"$INSTDIR\ProZipHL.exe" --extract-to "%1"'
 !macroend
 
 !macro REMOVE_CONTEXT_MENU EXT
   DeleteRegKey HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.Open"
   DeleteRegKey HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.ExtractHere"
+  DeleteRegKey HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell\ProZipHL.ExtractTo"
   DeleteRegKey /ifnosubkeys /ifnovalues HKCU "${CLASSES}\SystemFileAssociations\.${EXT}\shell"
   DeleteRegKey /ifnosubkeys /ifnovalues HKCU "${CLASSES}\SystemFileAssociations\.${EXT}"
 !macroend

@@ -91,6 +91,7 @@ lasciano a voi questa scelta (clic destro su un archivio → **Apri con** →
 | --- | --- | --- |
 | Clic destro su un archivio (ZIP, 7Z, RAR, TAR, GZ, BZ2, XZ, ZST, LZ4, CAB, CPIO, LZH/LHA, ARJ e le forme brevi di TAR) | **Apri con ProZipHL** | Apre l'archivio in ProZipHL. |
 | Idem | **Estrai qui in una nuova cartella (ProZipHL)** | Estrae tutto in una nuova cartella con il nome dell'archivio, accanto all'archivio, con le stesse protezioni dell'estrazione normale (nessuna scrittura fuori da quella cartella, limiti contro le decompression bomb) e **senza sostituire** i file già presenti; poi mostra l'archivio. Se l'archivio è protetto, ProZipHL chiede la password. |
+| Idem | **Estrai in... (ProZipHL)** | Apre l'archivio con la finestra di estrazione già aperta: scegliete la cartella di destinazione, se creare una sottocartella con il nome dell'archivio, se mantenere la struttura delle cartelle e cosa fare con i file già presenti (*Salta* è la scelta predefinita). Nulla viene scritto finché non premete **Estrai**. |
 | Clic destro su file o cartelle → **Invia a** | **Nuovo archivio con ProZipHL** | Apre ProZipHL su *Nuovo archivio* con tutti gli elementi selezionati già aggiunti. |
 | Elenco **Apri con** di ogni estensione che ProZipHL apre | **ProZipHL** | Permette di scegliere ProZipHL per quel tipo di file. |
 
@@ -106,6 +107,7 @@ Le stesse azioni sono disponibili dal prompt dei comandi:
 ```bat
 ProZipHL.exe archivio.zip
 ProZipHL.exe --extract-here archivio.zip
+ProZipHL.exe --extract-to archivio.zip
 ProZipHL.exe --compress file1.txt cartella2
 ```
 
@@ -157,7 +159,7 @@ cancellare la cartella.
 ## Limiti noti su Windows
 
 - Le voci *Apri con*, del menu contestuale e di *Invia a* sono testate dalla
-  CI su Windows Server (voci di registro, comandi esatti, *Estrai qui* su uno
+  CI su Windows Server (voci di registro, comandi esatti, *Estrai in…* ed *Estrai qui* su uno
   ZIP con un nome accentato, rimozione pulita) ma **non ancora provate con
   clic in Esplora file su macchine reali Windows 10 o 11**. Le segnalazioni
   sono benvenute.
