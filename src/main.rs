@@ -99,6 +99,8 @@ fn window_icon() -> Result<egui::IconData, image::ImageError> {
 /// - `proziphl [ARCHIVE]` opens an archive (or the home page);
 /// - `proziphl --extract-here ARCHIVE` extracts it into a new folder next to
 ///   it, never replacing existing files;
+/// - `proziphl --extract-to ARCHIVE` opens it and shows the extraction
+///   window, where the user chooses the destination folder;
 /// - `proziphl --compress PATH...` starts a new archive with these files and
 ///   folders (the Windows "Send to" entry passes every selected item);
 /// - `--screenshot PNG` saves a picture of the window and closes it (used by
@@ -109,11 +111,13 @@ struct CommandLine {
     screenshot: Option<PathBuf>,
 }
 
+/// The options that choose what the window does; at most one is allowed.
+const ACTIONS: [&str; 3] = ["--extract-here", "--extract-to", "--compress"];
+
 fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<CommandLine, String> {
     let mut args = args.into_iter();
     let mut screenshot = None;
-    let mut extract_here = false;
-    let mut compress = false;
+    let mut action = None;
     let mut paths = Vec::new();
     let mut options_ended = false;
     while let Some(arg) = args.next() {
@@ -129,25 +133,33 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<CommandLine, S
                 let path = args.next().ok_or("Specificare il percorso del PNG.")?;
                 screenshot = Some(PathBuf::from(path));
             }
-            Some("--extract-here") => extract_here = true,
-            Some("--compress") => compress = true,
-            Some(other) => return Err(format!("Opzione sconosciuta: {other}")),
+            Some(other) => {
+                let Some(&name) = ACTIONS.iter().find(|name| **name == other) else {
+                    return Err(format!("Opzione sconosciuta: {other}"));
+                };
+                if let Some(previous) = action.replace(name) {
+                    return Err(format!("Usare {previous} oppure {name}, non entrambi."));
+                }
+            }
         }
     }
-    let launch = match (extract_here, compress) {
-        (true, true) => {
-            return Err("Usare --extract-here oppure --compress, non entrambi.".to_owned());
+    let launch = match action {
+        Some(name @ ("--extract-here" | "--extract-to")) => {
+            let Ok([path]) = <[PathBuf; 1]>::try_from(paths) else {
+                return Err(format!("{name} richiede un solo archivio."));
+            };
+            if name == "--extract-here" {
+                Launch::ExtractHere(path)
+            } else {
+                Launch::ExtractTo(path)
+            }
         }
-        (true, false) => match <[PathBuf; 1]>::try_from(paths) {
-            Ok([path]) => Launch::ExtractHere(path),
-            Err(_) => return Err("--extract-here richiede un solo archivio.".to_owned()),
-        },
-        (false, true) if paths.is_empty() => {
+        Some(_) if paths.is_empty() => {
             return Err("--compress richiede almeno un file o una cartella.".to_owned());
         }
-        (false, true) => Launch::Compress(paths),
+        Some(_) => Launch::Compress(paths),
         // Extra paths are ignored, as before: only one archive is opened.
-        (false, false) => paths.into_iter().next().map_or(Launch::Home, Launch::Open),
+        None => paths.into_iter().next().map_or(Launch::Home, Launch::Open),
     };
     Ok(CommandLine { launch, screenshot })
 }
@@ -239,6 +251,10 @@ mod tests {
             Launch::ExtractHere("C:\\Dati\\foto è.7z".into())
         );
         assert_eq!(
+            launch(&["--extract-to", "D:\\Archivi\\città.zip"]),
+            Launch::ExtractTo("D:\\Archivi\\città.zip".into())
+        );
+        assert_eq!(
             launch(&["--compress", "uno.txt", "Cartella", "due.pdf"]),
             Launch::Compress(vec!["uno.txt".into(), "Cartella".into(), "due.pdf".into()])
         );
@@ -258,6 +274,10 @@ mod tests {
             &["--extract-here", "a.zip", "b.zip"],
             &["--compress"],
             &["--compress", "--extract-here", "a.zip"],
+            &["--extract-to"],
+            &["--extract-to", "a.zip", "b.zip"],
+            &["--extract-here", "--extract-to", "a.zip"],
+            &["--extract-to", "--extract-to", "a.zip"],
             &["--delete", "a.zip"],
             &["--screenshot"],
         ] {

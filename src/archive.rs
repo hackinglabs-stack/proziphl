@@ -1704,6 +1704,7 @@ mod tests {
         assert_eq!(verify(&zip_path, "").unwrap(), 1);
 
         let mut zip_bytes = fs::read(&zip_path).unwrap();
+        assert_eq!(&zip_bytes[..4], b"PK\x03\x04", "local file header expected");
         let name_len = u16::from_le_bytes([zip_bytes[26], zip_bytes[27]]) as usize;
         let extra_len = u16::from_le_bytes([zip_bytes[28], zip_bytes[29]]) as usize;
         let data_start = 30 + name_len + extra_len;
