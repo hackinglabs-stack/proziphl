@@ -138,6 +138,14 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- Updated `rfd` (native file dialogs) from 0.15 to 0.17 to drop `zbus` 5,
+  affected by RUSTSEC-2026-0724 / GHSA-pw6x-mf6v-82h4 (a D-Bus message with
+  an unknown header field could cut the program off from the session bus,
+  so the Linux file dialogs could stop working; a denial of service, no data
+  exposure). rfd 0.17 talks to the desktop portal through the system
+  `libdbus-1` loaded at run time (falling back to zenity, as before), so
+  about 40 Rust crates leave the build and none is added. The `.deb` and
+  `.rpm` now list `libdbus-1` explicitly.
 - Free-disk-space reserve during extraction: ProZipHL keeps at least 256 MiB
   free on the destination volume. It checks each file's declared size before
   writing it and re-checks the space actually left every 32 MiB written, then

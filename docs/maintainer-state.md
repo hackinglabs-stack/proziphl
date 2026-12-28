@@ -93,6 +93,17 @@ run, updated with each run's pull request). Newest entries first in each list.
   clippy -D warnings, 35 tests (also LC_ALL=C). Docker containers for the
   Dolphin checks: dockerd already running; Debian apt needs https sources
   and the proxy CA copied to /etc/ssl/certs/ca-certificates.crt.
+- New advisory RUSTSEC-2026-0724 (zbus < 6.9, D-Bus DoS; published
+  2026-12-26) made the cargo-deny CI job red (on `main` too). Fixed in the
+  same PR #26: rfd 0.15.4 -> 0.17.2 (no ashpd/zbus; dlopens libdbus-1,
+  zenity fallback kept), ~40 crates removed, none added; `.deb` depends on
+  libdbus-1-3, `.rpm` requires libdbus-1.so.3. Local: cargo-deny all ok
+  (advisories fail on main), `cargo +1.89 check` OK (uuid, which forced
+  MSRV 1.89, is gone; MSRV left at 1.89). File dialog checked in fedora:43
+  under Xvfb, current main vs. the fix: GTK chooser with the "Archivi"
+  filter appears with the portal on a session bus and without a session
+  bus. Issue #6 (unmaintained zvariant/zbus_names) now only ttf-parser:
+  update it after merge.
 
 ### 2026-12-27 — run 12 (PR #22 merged, "Extract to..." entry)
 
