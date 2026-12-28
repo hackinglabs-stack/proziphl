@@ -15,6 +15,8 @@ test -x /usr/bin/proziphl
 test -f /usr/share/applications/proziphl.desktop
 test -f /usr/share/icons/hicolor/scalable/apps/proziphl.svg
 test -f /usr/share/licenses/proziphl/LICENSE
+test -f /usr/share/kio/servicemenus/proziphl-extract.desktop
+test -f /usr/share/kio/servicemenus/proziphl-compress.desktop
 if ldd /usr/bin/proziphl | grep 'not found'; then exit 1; fi
 
 # Smoke test: the window must open and the program must keep running.
@@ -36,4 +38,5 @@ wait "$app" || true
 pacman -Rns --noconfirm proziphl
 test ! -e /usr/bin/proziphl
 test ! -e /usr/share/applications/proziphl.desktop
+test ! -e /usr/share/kio/servicemenus/proziphl-extract.desktop
 echo "Arch package install, start and removal: OK"

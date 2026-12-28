@@ -22,6 +22,8 @@ install -Dm755 "$CARGO_TARGET_DIR/$target/release/proziphl" "$stage/usr/bin/proz
 strip --strip-unneeded "$stage/usr/bin/proziphl"
 install -Dm644 packaging/proziphl.desktop "$stage/usr/share/applications/proziphl.desktop"
 install -Dm644 packaging/proziphl.svg "$stage/usr/share/icons/hicolor/scalable/apps/proziphl.svg"
+install -Dm644 packaging/kde/proziphl-extract.desktop "$stage/usr/share/kio/servicemenus/proziphl-extract.desktop"
+install -Dm644 packaging/kde/proziphl-compress.desktop "$stage/usr/share/kio/servicemenus/proziphl-compress.desktop"
 install -Dm644 LICENSE "$stage/usr/share/licenses/proziphl/LICENSE"
 python3 packaging/notices.py "$target" "$stage/usr/share/licenses/proziphl/third-party"
 
@@ -66,6 +68,8 @@ cp -a "$stage/." %{buildroot}/
 /usr/bin/proziphl
 /usr/share/applications/proziphl.desktop
 /usr/share/icons/hicolor/scalable/apps/proziphl.svg
+/usr/share/kio/servicemenus/proziphl-extract.desktop
+/usr/share/kio/servicemenus/proziphl-compress.desktop
 
 %changelog
 * $(LC_ALL=C date -u +'%a %b %d %Y') ProZipHL maintainers - $version-$release

@@ -1,0 +1,24 @@
+# KDE Dolphin / Konqueror service menu (Plasma 5.24+ and 6): extraction
+# entries for archive files. Installed by the Linux packages into
+# /usr/share/kio/servicemenus/. Keep MimeType in step with
+# packaging/proziphl.desktop (checked by a unit test in src/main.rs).
+[Desktop Entry]
+Type=Service
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+MimeType=application/zip;application/x-7z-compressed;application/vnd.rar;application/x-rar;application/x-tar;application/gzip;application/x-compressed-tar;application/x-bzip2;application/x-xz;application/x-iso9660-image;
+X-KDE-Protocols=file
+X-KDE-RequiredNumberOfUrls=1
+Icon=proziphl
+Actions=extractHere;extractTo;
+
+[Desktop Action extractHere]
+Name=Extract here into a new folder (ProZipHL)
+Name[it]=Estrai qui in una nuova cartella (ProZipHL)
+Icon=proziphl
+Exec=proziphl --extract-here %f
+
+[Desktop Action extractTo]
+Name=Extract to… (ProZipHL)
+Name[it]=Estrai in… (ProZipHL)
+Icon=proziphl
+Exec=proziphl --extract-to %f

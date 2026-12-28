@@ -37,6 +37,13 @@ ProZipHL is an open-source desktop archive manager written in Rust, built on
   with those items. The Windows installer can add *Open with*, context-menu
   (*Open*, *Extract here*, *Extract to…*) and *Send to* entries, never changing your default programs (tested in CI,
   not yet on real Windows 10/11 machines).
+- **KDE Dolphin context menu** (Linux `.deb`, `.rpm` and Arch packages):
+  *Actions → Extract here into a new folder (ProZipHL)* and *Extract to…
+  (ProZipHL)* on a single archive, *New archive with ProZipHL* on any
+  selection of files and folders. Tried in Dolphin 22.12 (Plasma 5, Debian 12)
+  and in Fedora 43's Dolphin (Plasma 6) on a virtual display; not yet on a
+  real KDE desktop. Not available in the AppImage and Flatpak, which cannot
+  add file-manager entries, nor yet in GNOME Files (Nautilus).
 
 ProZipHL works entirely offline: no telemetry, no remote updates, no
 background services.

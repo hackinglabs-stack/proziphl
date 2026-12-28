@@ -97,9 +97,12 @@ jobs:
           sudo apt-get install -y "./$deb"
           test -x /usr/bin/proziphl
           test -f /usr/share/applications/proziphl.desktop
+          test -f /usr/share/kio/servicemenus/proziphl-extract.desktop
+          test -f /usr/share/kio/servicemenus/proziphl-compress.desktop
           if ldd /usr/bin/proziphl | grep 'not found'; then exit 1; fi
           sudo apt-get remove -y proziphl
           test ! -e /usr/bin/proziphl
+          test ! -e /usr/share/kio/servicemenus/proziphl-extract.desktop
       - uses: actions/upload-artifact@v4
         with:
           name: proziphl-deb

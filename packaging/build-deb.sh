@@ -20,6 +20,8 @@ install -Dm755 "$CARGO_TARGET_DIR/$target/release/proziphl" "$package/usr/bin/pr
 strip --strip-unneeded "$package/usr/bin/proziphl"
 install -Dm644 packaging/proziphl.desktop "$package/usr/share/applications/proziphl.desktop"
 install -Dm644 packaging/proziphl.svg "$package/usr/share/icons/hicolor/scalable/apps/proziphl.svg"
+install -Dm644 packaging/kde/proziphl-extract.desktop "$package/usr/share/kio/servicemenus/proziphl-extract.desktop"
+install -Dm644 packaging/kde/proziphl-compress.desktop "$package/usr/share/kio/servicemenus/proziphl-compress.desktop"
 python3 packaging/notices.py "$target" "$package/usr/share/doc/proziphl/licenses"
 
 mkdir -p "$package/DEBIAN"

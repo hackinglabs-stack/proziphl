@@ -8,6 +8,20 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- KDE Dolphin service menus in the `.deb`, `.rpm` and Arch packages
+  (`/usr/share/kio/servicemenus/`): *Extract here into a new folder
+  (ProZipHL)* and *Extract to… (ProZipHL)* for a single archive of the types
+  listed in the desktop entry, and *New archive with ProZipHL* for any
+  selection of local files and folders, under *Actions* in the context menu.
+  They run the existing `--extract-here`, `--extract-to` and `--compress`
+  options. A unit test runs each entry's command line through the parser and
+  keeps the archive types in step with the desktop entry; the `.deb` and Arch
+  CI jobs check that the files are installed and removed. Tried by hand in
+  Dolphin 22.12 (Plasma 5, `debian:12` container) and Fedora 43's Dolphin
+  (Plasma 6, `fedora:43` container) under Xvfb, with a stand-in program that
+  recorded the arguments (an accented archive name with a space, and two
+  selected items); not yet on a real KDE desktop. Not in the AppImage or
+  Flatpak, and no GNOME Files (Nautilus) entries yet.
 - *Extract to… (ProZipHL)* in the Windows Explorer context menu of archive
   files (same installer component as *Extract here*) and the matching
   `--extract-to ARCHIVE` command-line option: the archive opens with the

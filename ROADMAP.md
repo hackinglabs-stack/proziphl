@@ -50,6 +50,11 @@ cross-platform support and safety.
    network permission, opening an archive and removed. Still to do: an
    AppStream metainfo file, then a Flathub submission (owner decision), and
    verification of all Linux packages on real desktops.
+6. **Linux file managers**: KDE Dolphin service menus (*Extract here*,
+   *Extract to…*, *New archive*) are done in the `.deb`, `.rpm` and Arch
+   packages, tried in Dolphin on Plasma 5 and 6 in containers. Still to do:
+   GNOME Files (Nautilus, needs a Python extension or user scripts), Nemo
+   (Cinnamon) and Thunar (Xfce) actions, and a check on real desktops.
 
 ## Later (1.1+)
 
