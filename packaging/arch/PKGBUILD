@@ -62,6 +62,8 @@ package() {
   install -Dm755 target/release/proziphl "$pkgdir/usr/bin/proziphl"
   install -Dm644 packaging/proziphl.desktop "$pkgdir/usr/share/applications/proziphl.desktop"
   install -Dm644 packaging/proziphl.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/proziphl.svg"
+  install -Dm644 packaging/kde/proziphl-extract.desktop "$pkgdir/usr/share/kio/servicemenus/proziphl-extract.desktop"
+  install -Dm644 packaging/kde/proziphl-compress.desktop "$pkgdir/usr/share/kio/servicemenus/proziphl-compress.desktop"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   python packaging/notices.py "$CARCH-unknown-linux-gnu" "$pkgdir/usr/share/licenses/$pkgname/third-party"
 }

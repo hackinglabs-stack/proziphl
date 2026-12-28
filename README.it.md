@@ -39,6 +39,14 @@ ProZipHL è un gestore di archivi desktop open source scritto in Rust, basato su
   *Estrai qui*, *Estrai in…*) e di *Invia a*, senza mai cambiare i
   programmi predefiniti (testato nella CI, non ancora su macchine reali
   Windows 10/11).
+- **Menu contestuale di Dolphin (KDE)** (pacchetti Linux `.deb`, `.rpm` e
+  Arch): *Azioni → Estrai qui in una nuova cartella (ProZipHL)* ed *Estrai
+  in… (ProZipHL)* su un singolo archivio, *Nuovo archivio con ProZipHL* su
+  qualsiasi selezione di file e cartelle. Provato in Dolphin 22.12 (Plasma 5,
+  Debian 12) e nel Dolphin di Fedora 43 (Plasma 6) su un display virtuale;
+  non ancora su un desktop KDE reale. Non disponibile nell'AppImage e nel
+  Flatpak, che non possono aggiungere voci al file manager, né per ora in
+  File di GNOME (Nautilus).
 
 ProZipHL funziona solo in locale: niente telemetria, aggiornamenti remoti o
 servizi in background.

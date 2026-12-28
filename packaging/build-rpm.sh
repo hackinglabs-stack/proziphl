@@ -22,12 +22,14 @@ install -Dm755 "$CARGO_TARGET_DIR/$target/release/proziphl" "$stage/usr/bin/proz
 strip --strip-unneeded "$stage/usr/bin/proziphl"
 install -Dm644 packaging/proziphl.desktop "$stage/usr/share/applications/proziphl.desktop"
 install -Dm644 packaging/proziphl.svg "$stage/usr/share/icons/hicolor/scalable/apps/proziphl.svg"
+install -Dm644 packaging/kde/proziphl-extract.desktop "$stage/usr/share/kio/servicemenus/proziphl-extract.desktop"
+install -Dm644 packaging/kde/proziphl-compress.desktop "$stage/usr/share/kio/servicemenus/proziphl-compress.desktop"
 install -Dm644 LICENSE "$stage/usr/share/licenses/proziphl/LICENSE"
 python3 packaging/notices.py "$target" "$stage/usr/share/licenses/proziphl/third-party"
 
 # rpmbuild finds the libraries the binary links (libarchive, glibc, ...) by
-# itself. The windowing and OpenGL libraries are loaded at run time with
-# dlopen, so they are listed explicitly by soname, which works on any RPM
+# itself. The windowing, OpenGL and D-Bus libraries are loaded at run time
+# with dlopen, so they are listed explicitly by soname, which works on any RPM
 # distribution regardless of how it names its packages.
 cat > "$work/proziphl.spec" <<SPEC
 %global debug_package %{nil}
@@ -52,6 +54,7 @@ Requires:       libxkbcommon-x11.so.0()(64bit)
 Requires:       libwayland-client.so.0()(64bit)
 Requires:       libwayland-cursor.so.0()(64bit)
 Requires:       libwayland-egl.so.1()(64bit)
+Requires:       libdbus-1.so.3()(64bit)
 Requires:       (zenity or xdg-desktop-portal-gtk or xdg-desktop-portal-kde or xdg-desktop-portal-gnome)
 
 %description
@@ -66,6 +69,8 @@ cp -a "$stage/." %{buildroot}/
 /usr/bin/proziphl
 /usr/share/applications/proziphl.desktop
 /usr/share/icons/hicolor/scalable/apps/proziphl.svg
+/usr/share/kio/servicemenus/proziphl-extract.desktop
+/usr/share/kio/servicemenus/proziphl-compress.desktop
 
 %changelog
 * $(LC_ALL=C date -u +'%a %b %d %Y') ProZipHL maintainers - $version-$release

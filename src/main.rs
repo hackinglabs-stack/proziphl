@@ -285,6 +285,112 @@ mod tests {
         }
     }
 
+    /// The keys of a desktop-entry group (`[Desktop Entry]` or
+    /// `[Desktop Action NAME]`), from one of the files in `packaging/`.
+    fn desktop_group(file: &str, group: &str) -> Vec<(&'static str, &'static str)> {
+        let text = match file {
+            "proziphl.desktop" => include_str!("../packaging/proziphl.desktop"),
+            "kde/proziphl-extract.desktop" => {
+                include_str!("../packaging/kde/proziphl-extract.desktop")
+            }
+            "kde/proziphl-compress.desktop" => {
+                include_str!("../packaging/kde/proziphl-compress.desktop")
+            }
+            _ => panic!("unknown file {file}"),
+        };
+        let header = format!("[{group}]");
+        let keys: Vec<_> = text
+            .lines()
+            .skip_while(|line| *line != header)
+            .skip(1)
+            .take_while(|line| !line.starts_with('['))
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .map(|line| line.split_once('=').expect("key=value line"))
+            .collect();
+        assert!(!keys.is_empty(), "{file}: no group {header}");
+        keys
+    }
+
+    fn key(group: &[(&'static str, &'static str)], name: &str) -> &'static str {
+        group
+            .iter()
+            .find(|(key, _)| *key == name)
+            .unwrap_or_else(|| panic!("missing key {name}"))
+            .1
+    }
+
+    /// Runs a desktop-entry `Exec` line through `parse_args` the way a file
+    /// manager would, with `%f` / `%F` replaced by the given selection.
+    fn exec_launch(exec: &str, selection: &[&str]) -> Launch {
+        let mut words = exec.split(' ');
+        assert_eq!(words.next(), Some("proziphl"), "{exec}");
+        let mut args = Vec::new();
+        for word in words {
+            match word {
+                "%f" => args.push(selection[0]),
+                "%F" => args.extend_from_slice(selection),
+                _ => {
+                    assert!(!word.contains('%'), "unexpected field code in {exec}");
+                    args.push(word);
+                }
+            }
+        }
+        launch(&args)
+    }
+
+    #[test]
+    fn kde_service_menus_run_the_matching_actions() {
+        let archive = "/home/anna/Scaricati/città è.zip";
+        let extract = desktop_group("kde/proziphl-extract.desktop", "Desktop Entry");
+        assert_eq!(key(&extract, "Type"), "Service");
+        assert_eq!(key(&extract, "X-KDE-Protocols"), "file");
+        assert_eq!(key(&extract, "X-KDE-RequiredNumberOfUrls"), "1");
+        // The same archive types as "Open with" in the application entry.
+        assert_eq!(
+            key(&extract, "MimeType"),
+            key(
+                &desktop_group("proziphl.desktop", "Desktop Entry"),
+                "MimeType"
+            )
+        );
+        assert_eq!(key(&extract, "Actions"), "extractHere;extractTo;");
+        let here = desktop_group("kde/proziphl-extract.desktop", "Desktop Action extractHere");
+        assert_eq!(
+            exec_launch(key(&here, "Exec"), &[archive]),
+            Launch::ExtractHere(archive.into())
+        );
+        let to = desktop_group("kde/proziphl-extract.desktop", "Desktop Action extractTo");
+        assert_eq!(
+            exec_launch(key(&to, "Exec"), &[archive]),
+            Launch::ExtractTo(archive.into())
+        );
+
+        let compress = desktop_group("kde/proziphl-compress.desktop", "Desktop Entry");
+        assert_eq!(key(&compress, "Type"), "Service");
+        assert_eq!(key(&compress, "X-KDE-Protocols"), "file");
+        assert_eq!(key(&compress, "MimeType"), "all/all;");
+        assert_eq!(key(&compress, "Actions"), "compress;");
+        let action = desktop_group("kde/proziphl-compress.desktop", "Desktop Action compress");
+        let selection = ["/home/anna/Documenti/uno.txt", "/home/anna/Foto 2026"];
+        assert_eq!(
+            exec_launch(key(&action, "Exec"), &selection),
+            Launch::Compress(selection.iter().map(PathBuf::from).collect())
+        );
+
+        // Every action shows the program's name and icon, in English and
+        // Italian.
+        for (file, group) in [
+            ("kde/proziphl-extract.desktop", "Desktop Action extractHere"),
+            ("kde/proziphl-extract.desktop", "Desktop Action extractTo"),
+            ("kde/proziphl-compress.desktop", "Desktop Action compress"),
+        ] {
+            let action = desktop_group(file, group);
+            assert!(key(&action, "Name").contains("ProZipHL"), "{group}");
+            assert!(key(&action, "Name[it]").contains("ProZipHL"), "{group}");
+            assert_eq!(key(&action, "Icon"), "proziphl");
+        }
+    }
+
     #[test]
     fn window_icon_is_a_square_rgba_image() {
         let icon = super::window_icon().expect("embedded icon decodes");

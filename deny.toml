@@ -5,9 +5,9 @@ all-features = false
 
 [advisories]
 # Vulnerabilities always fail. "Unmaintained" notices fail only for direct
-# dependencies: transitive ones (currently ttf-parser via egui, and the
-# zvariant / zbus_names / zvariant_derive crates via rfd) have no safe upgrade
-# and are tracked in a GitHub issue instead.
+# dependencies: transitive ones (currently ttf-parser via egui) have no safe
+# upgrade and are tracked in a GitHub issue instead. (The zbus family left
+# with rfd 0.17, which loads libdbus at run time instead.)
 unmaintained = "workspace"
 yanked = "deny"
 ignore = []

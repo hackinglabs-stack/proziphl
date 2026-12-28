@@ -3,7 +3,7 @@
 Persistent state of the autonomous maintainer runs (read at the start of each
 run, updated with each run's pull request). Newest entries first in each list.
 
-## Current status (2026-12-27)
+## Current status (2026-12-28)
 
 - Version on `main`: 1.0.1. Release `v1.0.1` (2026-12-18): `.deb`, Windows
   installer `ProZipHL-1.0.1-Setup-Windows-x64.exe` and portable ZIP, all built
@@ -20,7 +20,14 @@ run, updated with each run's pull request). Newest entries first in each list.
   container job (tests, `.rpm` build, install, Xvfb start, remove) was added
   in run 5 (PR #13, merged; CI on `main` 3f1cc39 green on all 6 jobs).
 - Branch protection on `main`: none (reported to the owner).
-- Open PRs from others: none. #22 by @vashisht-k merged in run 12
+- Open PRs from others: #25 by @Anshieee (first-time contributor, closes
+  good first issue #23, only `packaging/test-rpm.sh`): reviewed and APPROVED
+  in run 13 after a local `fedora:43` run (tests, RPM build, new smoke test
+  OK); NOT merged because its CI run 52061380758 is `action_required` (owner
+  must press "Approve and run workflows"). Merge when CI is green; then fix
+  the header comment of `test-rpm.sh` ("start the GUI" -> "open an archive")
+  as promised in the review, update CHANGELOG/Contributors, thank the author,
+  and open a new good first issue (#23 closes). #22 by @vashisht-k merged in run 12
   (squash a9a2588, closed #12); #11 (same author) merged in run 7.
 - Open issues from others: none.
 - AppImage (run 8): `packaging/build-appimage.sh` (Ubuntu 22.04 build,
@@ -55,11 +62,48 @@ run, updated with each run's pull request). Newest entries first in each list.
   then_extract }`). Extension lists in `proziphl.nsi` checked against
   `EXTENSIONS` by a unit test. Not yet clicked in Explorer on real
   Windows 10/11.
+- KDE Dolphin service menus (run 13): `packaging/kde/proziphl-extract.desktop`
+  (Extract here / Extract to..., single archive, MimeType = app desktop
+  entry) and `packaging/kde/proziphl-compress.desktop` (New archive, all/all),
+  installed to `/usr/share/kio/servicemenus/` by the deb, rpm and Arch
+  packages. Unit test `kde_service_menus_run_the_matching_actions` in
+  `src/main.rs`. Tried by hand under Xvfb with a stand-in `proziphl` that
+  logs its arguments: Dolphin 22.12 / KIO 5.103 (debian:12, Plasma 5) and
+  Fedora 43's Dolphin (Plasma 6); all three actions pass the right
+  arguments. Not in AppImage/Flatpak; no Nautilus/Nemo/Thunar yet. The
+  Arch PKGBUILD on main now installs files absent from the v1.0.1 tag
+  (bump pkgver at the next release).
 - Extraction has decompression-bomb limits (`archive::Limits`: 1 TiB total,
   10,000:1 ratio after 1 GiB, 1,000,000 entries) and a 256 MiB free-space
   reserve (run 6), not yet adjustable in the UI.
 
 ## Run log
+
+### 2026-12-28 — run 13 (PR #25 review, KDE Dolphin service menus)
+
+- CI on `main` (836da12) green on all 12 jobs. New PR #25 by @Anshieee
+  (first-time contributor, "Developed and tested with AI assistance with
+  OpenCode"): full diff read (only `packaging/test-rpm.sh`; no workflows,
+  build scripts or deps). Ran in a `fedora:43` container without
+  credentials: 34 tests (also LC_ALL=C), `build-rpm.sh`, the PR's
+  `test-rpm.sh` -> OK. Review APPROVE (one non-blocking wording nit I will
+  fix myself). Not merged: CI `action_required`. No new issues/comments.
+- Roadmap: KDE Dolphin service menus (see current status). Local checks
+  (Ubuntu 24.04 container; libarchive-dev reinstalled with apt): fmt,
+  clippy -D warnings, 35 tests (also LC_ALL=C). Docker containers for the
+  Dolphin checks: dockerd already running; Debian apt needs https sources
+  and the proxy CA copied to /etc/ssl/certs/ca-certificates.crt.
+- New advisory RUSTSEC-2026-0724 (zbus < 6.9, D-Bus DoS; published
+  2026-12-26) made the cargo-deny CI job red (on `main` too). Fixed in the
+  same PR #26: rfd 0.15.4 -> 0.17.2 (no ashpd/zbus; dlopens libdbus-1,
+  zenity fallback kept), ~40 crates removed, none added; `.deb` depends on
+  libdbus-1-3, `.rpm` requires libdbus-1.so.3. Local: cargo-deny all ok
+  (advisories fail on main), `cargo +1.89 check` OK (uuid, which forced
+  MSRV 1.89, is gone; MSRV left at 1.89). File dialog checked in fedora:43
+  under Xvfb, current main vs. the fix: GTK chooser with the "Archivi"
+  filter appears with the portal on a session bus and without a session
+  bus. Issue #6 (unmaintained zvariant/zbus_names) now only ttf-parser:
+  update it after merge.
 
 ### 2026-12-27 — run 12 (PR #22 merged, "Extract to..." entry)
 
@@ -289,8 +333,8 @@ run, updated with each run's pull request). Newest entries first in each list.
 1. Windows: ask testers to verify on real Windows 10/11 (installer,
    Explorer entries); then publish the Windows files with a release.
    "Extract to..." done (run 12). Possible next: "Compress to ZIP/7Z here"
-   one-click entries, or a Linux file-manager action (Nautilus/Dolphin
-   service menu) for Extract here / Extract to.
+   one-click entries. Linux: Dolphin done (run 13); next Nemo actions
+   (check how Nemo quotes %F) and Nautilus (python extension or scripts).
 2. Decompression limits: UI settings (free-space reserve done in run 6).
 3. Format tests: single streams, ISO, CPIO, AR, hostile TAR done (run 10).
    Left: TAR family (#5, good first issue), LZ4, CAB, LZH, RAR fixture.
