@@ -1,0 +1,17 @@
+# Nemo (Cinnamon, Linux Mint) action: extract one archive into a new folder
+# next to it. Installed by the Linux packages into /usr/share/nemo/actions/.
+# Keep Mimetypes in step with packaging/proziphl.desktop (checked by a unit
+# test in src/main.rs). Quote=double: Nemo 5.6+ escapes the path for double
+# quotes and older versions keep spaces inside the quotes.
+[Nemo Action]
+Name=Extract here into a new folder (ProZipHL)
+Name[it]=Estrai qui in una nuova cartella (ProZipHL)
+Comment=Extract the archive into a new folder next to it
+Comment[it]=Estrae l'archivio in una nuova cartella accanto
+Icon-Name=proziphl
+Exec=proziphl --extract-here %F
+Selection=s
+Mimetypes=application/zip;application/x-7z-compressed;application/vnd.rar;application/x-rar;application/x-tar;application/gzip;application/x-compressed-tar;application/x-bzip2;application/x-xz;application/x-iso9660-image;
+UriScheme=file
+Quote=double
+Dependencies=proziphl;

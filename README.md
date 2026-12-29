@@ -42,8 +42,15 @@ ProZipHL is an open-source desktop archive manager written in Rust, built on
   (ProZipHL)* on a single archive, *New archive with ProZipHL* on any
   selection of files and folders. Tried in Dolphin 22.12 (Plasma 5, Debian 12)
   and in Fedora 43's Dolphin (Plasma 6) on a virtual display; not yet on a
-  real KDE desktop. Not available in the AppImage and Flatpak, which cannot
-  add file-manager entries, nor yet in GNOME Files (Nautilus).
+  real KDE desktop.
+- **Nemo context menu** (Cinnamon, Linux Mint; same packages): *Extract here
+  into a new folder (ProZipHL)* and *Extract to… (ProZipHL)* on a single
+  archive, *New archive with ProZipHL* on any selection. Tried in Nemo 5.6.4
+  (Debian 12) and Nemo 6.4.5 (Fedora 43) on a virtual display, including
+  names with spaces, accents, quotes and `$`; not yet on a real Cinnamon
+  desktop. File-manager entries are not available in the AppImage and
+  Flatpak, which cannot add them, nor yet in GNOME Files (Nautilus) or
+  Thunar.
 
 ProZipHL works entirely offline: no telemetry, no remote updates, no
 background services.
