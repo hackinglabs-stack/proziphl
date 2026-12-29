@@ -8,6 +8,21 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Nemo actions (Cinnamon, Linux Mint) in the `.deb`, `.rpm` and Arch
+  packages (`/usr/share/nemo/actions/`): *Extract here into a new folder
+  (ProZipHL)* and *Extract to… (ProZipHL)* for a single archive of the types
+  listed in the desktop entry, and *New archive with ProZipHL* for any
+  selection of local files and folders. They run the existing
+  `--extract-here`, `--extract-to` and `--compress` options and are hidden
+  if `proziphl` is not installed. A unit test expands each action's command
+  line the way Nemo does (with and without Nemo 5.6+'s escaping) and runs it
+  through the parser, including a name with a quote, `$`, backticks and a
+  backslash; the `.deb` and Arch CI jobs check that the files are installed
+  and removed. Tried by hand in Nemo 5.6.4 (`debian:12` container) and Nemo
+  6.4.5 (`fedora:43` container) under Xvfb with a stand-in program that
+  recorded the arguments: the extraction entries appear only on the archive,
+  and all three entries pass the exact paths (accents, spaces, quotes, `$`,
+  backticks, four selected items). Not yet on a real Cinnamon desktop.
 - KDE Dolphin service menus in the `.deb`, `.rpm` and Arch packages
   (`/usr/share/kio/servicemenus/`): *Extract here into a new folder
   (ProZipHL)* and *Extract to… (ProZipHL)* for a single archive of the types

@@ -52,9 +52,11 @@ cross-platform support and safety.
    verification of all Linux packages on real desktops.
 6. **Linux file managers**: KDE Dolphin service menus (*Extract here*,
    *Extract to…*, *New archive*) are done in the `.deb`, `.rpm` and Arch
-   packages, tried in Dolphin on Plasma 5 and 6 in containers. Still to do:
-   GNOME Files (Nautilus, needs a Python extension or user scripts), Nemo
-   (Cinnamon) and Thunar (Xfce) actions, and a check on real desktops.
+   packages, tried in Dolphin on Plasma 5 and 6 in containers. Nemo
+   (Cinnamon) actions with the same three entries are done too, tried in
+   Nemo 5.6 and 6.4 in containers. Still to do: GNOME Files (Nautilus, needs
+   a Python extension or user scripts), Thunar (Xfce, custom actions are
+   per-user only), and a check on real desktops.
 
 ## Later (1.1+)
 

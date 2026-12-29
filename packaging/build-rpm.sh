@@ -24,6 +24,9 @@ install -Dm644 packaging/proziphl.desktop "$stage/usr/share/applications/proziph
 install -Dm644 packaging/proziphl.svg "$stage/usr/share/icons/hicolor/scalable/apps/proziphl.svg"
 install -Dm644 packaging/kde/proziphl-extract.desktop "$stage/usr/share/kio/servicemenus/proziphl-extract.desktop"
 install -Dm644 packaging/kde/proziphl-compress.desktop "$stage/usr/share/kio/servicemenus/proziphl-compress.desktop"
+install -Dm644 packaging/nemo/proziphl-extract-here.nemo_action "$stage/usr/share/nemo/actions/proziphl-extract-here.nemo_action"
+install -Dm644 packaging/nemo/proziphl-extract-to.nemo_action "$stage/usr/share/nemo/actions/proziphl-extract-to.nemo_action"
+install -Dm644 packaging/nemo/proziphl-compress.nemo_action "$stage/usr/share/nemo/actions/proziphl-compress.nemo_action"
 install -Dm644 LICENSE "$stage/usr/share/licenses/proziphl/LICENSE"
 python3 packaging/notices.py "$target" "$stage/usr/share/licenses/proziphl/third-party"
 
@@ -71,6 +74,9 @@ cp -a "$stage/." %{buildroot}/
 /usr/share/icons/hicolor/scalable/apps/proziphl.svg
 /usr/share/kio/servicemenus/proziphl-extract.desktop
 /usr/share/kio/servicemenus/proziphl-compress.desktop
+/usr/share/nemo/actions/proziphl-extract-here.nemo_action
+/usr/share/nemo/actions/proziphl-extract-to.nemo_action
+/usr/share/nemo/actions/proziphl-compress.nemo_action
 
 %changelog
 * $(LC_ALL=C date -u +'%a %b %d %Y') ProZipHL maintainers - $version-$release

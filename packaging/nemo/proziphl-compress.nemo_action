@@ -1,0 +1,15 @@
+# Nemo (Cinnamon, Linux Mint) action: start a new archive with the selected
+# files and folders. Installed by the Linux packages into
+# /usr/share/nemo/actions/.
+[Nemo Action]
+Name=New archive with ProZipHL
+Name[it]=Nuovo archivio con ProZipHL
+Comment=Create a ZIP or 7Z archive with the selected items
+Comment[it]=Crea un archivio ZIP o 7Z con gli elementi selezionati
+Icon-Name=proziphl
+Exec=proziphl --compress %F
+Selection=notnone
+Extensions=any;
+UriScheme=file
+Quote=double
+Dependencies=proziphl;

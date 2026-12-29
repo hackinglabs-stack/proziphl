@@ -64,6 +64,9 @@ package() {
   install -Dm644 packaging/proziphl.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/proziphl.svg"
   install -Dm644 packaging/kde/proziphl-extract.desktop "$pkgdir/usr/share/kio/servicemenus/proziphl-extract.desktop"
   install -Dm644 packaging/kde/proziphl-compress.desktop "$pkgdir/usr/share/kio/servicemenus/proziphl-compress.desktop"
+  install -Dm644 packaging/nemo/proziphl-extract-here.nemo_action "$pkgdir/usr/share/nemo/actions/proziphl-extract-here.nemo_action"
+  install -Dm644 packaging/nemo/proziphl-extract-to.nemo_action "$pkgdir/usr/share/nemo/actions/proziphl-extract-to.nemo_action"
+  install -Dm644 packaging/nemo/proziphl-compress.nemo_action "$pkgdir/usr/share/nemo/actions/proziphl-compress.nemo_action"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   python packaging/notices.py "$CARCH-unknown-linux-gnu" "$pkgdir/usr/share/licenses/$pkgname/third-party"
 }

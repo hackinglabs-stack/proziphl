@@ -99,10 +99,14 @@ jobs:
           test -f /usr/share/applications/proziphl.desktop
           test -f /usr/share/kio/servicemenus/proziphl-extract.desktop
           test -f /usr/share/kio/servicemenus/proziphl-compress.desktop
+          test -f /usr/share/nemo/actions/proziphl-extract-here.nemo_action
+          test -f /usr/share/nemo/actions/proziphl-extract-to.nemo_action
+          test -f /usr/share/nemo/actions/proziphl-compress.nemo_action
           if ldd /usr/bin/proziphl | grep 'not found'; then exit 1; fi
           sudo apt-get remove -y proziphl
           test ! -e /usr/bin/proziphl
           test ! -e /usr/share/kio/servicemenus/proziphl-extract.desktop
+          test ! -e /usr/share/nemo/actions/proziphl-compress.nemo_action
       - uses: actions/upload-artifact@v4
         with:
           name: proziphl-deb

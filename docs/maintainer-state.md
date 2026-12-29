@@ -3,7 +3,7 @@
 Persistent state of the autonomous maintainer runs (read at the start of each
 run, updated with each run's pull request). Newest entries first in each list.
 
-## Current status (2026-12-28)
+## Current status (2026-12-29)
 
 - Version on `main`: 1.0.1. Release `v1.0.1` (2026-12-18): `.deb`, Windows
   installer `ProZipHL-1.0.1-Setup-Windows-x64.exe` and portable ZIP, all built
@@ -73,11 +73,33 @@ run, updated with each run's pull request). Newest entries first in each list.
   arguments. Not in AppImage/Flatpak; no Nautilus/Nemo/Thunar yet. The
   Arch PKGBUILD on main now installs files absent from the v1.0.1 tag
   (bump pkgver at the next release).
+- Nemo actions (run 14): `packaging/nemo/proziphl-{extract-here,extract-to,
+  compress}.nemo_action` (Quote=double, UriScheme=file,
+  Dependencies=proziphl; Mimetypes = app desktop entry), installed to
+  `/usr/share/nemo/actions/` by the deb, rpm and Arch packages. Unit test
+  `nemo_actions_run_the_matching_actions` simulates Nemo's expansion (5.6+
+  escapes `\ " $ backtick` inside double quotes via
+  eel_str_escape_double_quoted_content; <5.6 does not escape) and
+  g_shell_parse_argv. Clicked under Xvfb with a stand-in `proziphl` in Nemo
+  5.6.4 (debian:12) and 6.4.5 (fedora:43): all paths exact. Fedora dnf in
+  Docker: add `&protocol=https` to metalinks and disable the openh264 repo.
 - Extraction has decompression-bomb limits (`archive::Limits`: 1 TiB total,
   10,000:1 ratio after 1 GiB, 1,000,000 entries) and a 256 MiB free-space
   reserve (run 6), not yet adjustable in the UI.
 
 ## Run log
+
+### 2026-12-29 — run 14 (Nemo actions)
+
+- CI on `main` (5c9f806) green. PR #25 (@Anshieee): unchanged, CI run
+  52061380758 still `action_required` (owner must approve); not merged. No
+  new issues; one thank-you comment by @vashisht-k on #22 (no reply
+  needed). Nothing from @Pietro00x.
+- Roadmap: Nemo (Cinnamon / Linux Mint) actions, see current status. Local
+  checks (Ubuntu 24.04 container; libarchive-dev reinstalled with apt;
+  dockerd started by hand): fmt, clippy -D warnings, 36 tests (also
+  LC_ALL=C); `.deb` built, contents checked. cargo-deny not installed
+  locally (dependencies unchanged; CI runs it).
 
 ### 2026-12-28 — run 13 (PR #25 review, KDE Dolphin service menus)
 
@@ -333,8 +355,9 @@ run, updated with each run's pull request). Newest entries first in each list.
 1. Windows: ask testers to verify on real Windows 10/11 (installer,
    Explorer entries); then publish the Windows files with a release.
    "Extract to..." done (run 12). Possible next: "Compress to ZIP/7Z here"
-   one-click entries. Linux: Dolphin done (run 13); next Nemo actions
-   (check how Nemo quotes %F) and Nautilus (python extension or scripts).
+   one-click entries. Linux: Dolphin done (run 13), Nemo done (run 14);
+   next Nautilus (python extension in /usr/share/nautilus-python/extensions
+   or scripts) and Thunar (per-user uca.xml only).
 2. Decompression limits: UI settings (free-space reserve done in run 6).
 3. Format tests: single streams, ISO, CPIO, AR, hostile TAR done (run 10).
    Left: TAR family (#5, good first issue), LZ4, CAB, LZH, RAR fixture.

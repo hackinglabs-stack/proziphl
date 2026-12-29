@@ -17,6 +17,9 @@ test -f /usr/share/icons/hicolor/scalable/apps/proziphl.svg
 test -f /usr/share/licenses/proziphl/LICENSE
 test -f /usr/share/kio/servicemenus/proziphl-extract.desktop
 test -f /usr/share/kio/servicemenus/proziphl-compress.desktop
+test -f /usr/share/nemo/actions/proziphl-extract-here.nemo_action
+test -f /usr/share/nemo/actions/proziphl-extract-to.nemo_action
+test -f /usr/share/nemo/actions/proziphl-compress.nemo_action
 if ldd /usr/bin/proziphl | grep 'not found'; then exit 1; fi
 
 # Smoke test: the window must open and the program must keep running.
@@ -39,4 +42,5 @@ pacman -Rns --noconfirm proziphl
 test ! -e /usr/bin/proziphl
 test ! -e /usr/share/applications/proziphl.desktop
 test ! -e /usr/share/kio/servicemenus/proziphl-extract.desktop
+test ! -e /usr/share/nemo/actions/proziphl-compress.nemo_action
 echo "Arch package install, start and removal: OK"

@@ -285,8 +285,8 @@ mod tests {
         }
     }
 
-    /// The keys of a desktop-entry group (`[Desktop Entry]` or
-    /// `[Desktop Action NAME]`), from one of the files in `packaging/`.
+    /// The keys of a key-file group (`[Desktop Entry]`, `[Desktop Action
+    /// NAME]` or `[Nemo Action]`), from one of the files in `packaging/`.
     fn desktop_group(file: &str, group: &str) -> Vec<(&'static str, &'static str)> {
         let text = match file {
             "proziphl.desktop" => include_str!("../packaging/proziphl.desktop"),
@@ -295,6 +295,15 @@ mod tests {
             }
             "kde/proziphl-compress.desktop" => {
                 include_str!("../packaging/kde/proziphl-compress.desktop")
+            }
+            "nemo/proziphl-extract-here.nemo_action" => {
+                include_str!("../packaging/nemo/proziphl-extract-here.nemo_action")
+            }
+            "nemo/proziphl-extract-to.nemo_action" => {
+                include_str!("../packaging/nemo/proziphl-extract-to.nemo_action")
+            }
+            "nemo/proziphl-compress.nemo_action" => {
+                include_str!("../packaging/nemo/proziphl-compress.nemo_action")
             }
             _ => panic!("unknown file {file}"),
         };
@@ -388,6 +397,121 @@ mod tests {
             assert!(key(&action, "Name").contains("ProZipHL"), "{group}");
             assert!(key(&action, "Name[it]").contains("ProZipHL"), "{group}");
             assert_eq!(key(&action, "Icon"), "proziphl");
+        }
+    }
+
+    /// Expands a Nemo action's `Exec` line with `Quote=double` the way Nemo
+    /// does (each path of `%F` inside double quotes, separated by spaces;
+    /// Nemo 5.6+ also escapes `\\`, `"`, `$` and `` ` `` in the path, older
+    /// versions do not), then splits it into words like
+    /// `g_spawn_command_line_async` (`g_shell_parse_argv`) and runs the words
+    /// through `parse_args`.
+    fn nemo_launch(exec: &str, selection: &[&str], escape: bool) -> Launch {
+        let quoted: Vec<String> = selection
+            .iter()
+            .map(|path| {
+                let mut word = String::from('"');
+                for c in path.chars() {
+                    if escape && matches!(c, '\\' | '"' | '$' | '`') {
+                        word.push('\\');
+                    }
+                    word.push(c);
+                }
+                word.push('"');
+                word
+            })
+            .collect();
+        assert_eq!(exec.matches('%').count(), 1, "{exec}");
+        let line = exec.replace("%F", &quoted.join(" "));
+
+        // A shell-word splitter for what Nemo produces: unquoted words and
+        // double-quoted strings in which a backslash escapes the next
+        // character.
+        let mut words = Vec::new();
+        let mut chars = line.chars();
+        let mut word: Option<String> = None;
+        while let Some(c) = chars.next() {
+            match c {
+                ' ' => words.extend(word.take()),
+                '"' => {
+                    let word = word.get_or_insert_with(String::new);
+                    loop {
+                        match chars.next().expect("closing quote") {
+                            '"' => break,
+                            '\\' => word.push(chars.next().expect("escaped character")),
+                            c => word.push(c),
+                        }
+                    }
+                }
+                c => {
+                    assert!(!matches!(c, '\'' | '\\' | '$' | '`'), "{line}");
+                    word.get_or_insert_with(String::new).push(c);
+                }
+            }
+        }
+        words.extend(word);
+        assert_eq!(
+            words.first().map(String::as_str),
+            Some("proziphl"),
+            "{line}"
+        );
+        let args: Vec<&str> = words[1..].iter().map(String::as_str).collect();
+        launch(&args)
+    }
+
+    #[test]
+    fn nemo_actions_run_the_matching_actions() {
+        let mime = key(
+            &desktop_group("proziphl.desktop", "Desktop Entry"),
+            "MimeType",
+        );
+        let archive = "/home/anna/Scaricati/città è.zip";
+        let odd = "/home/anna/l'archivio \"$HOME\" `x`\\.7z";
+        for (file, expected) in [
+            (
+                "nemo/proziphl-extract-here.nemo_action",
+                Launch::ExtractHere as fn(PathBuf) -> Launch,
+            ),
+            ("nemo/proziphl-extract-to.nemo_action", Launch::ExtractTo),
+        ] {
+            let action = desktop_group(file, "Nemo Action");
+            assert_eq!(key(&action, "Selection"), "s", "{file}");
+            // The same archive types as "Open with" in the application entry.
+            assert_eq!(key(&action, "Mimetypes"), mime, "{file}");
+            let exec = key(&action, "Exec");
+            for escape in [true, false] {
+                assert_eq!(
+                    nemo_launch(exec, &[archive], escape),
+                    expected(archive.into()),
+                    "{file}"
+                );
+            }
+            assert_eq!(nemo_launch(exec, &[odd], true), expected(odd.into()));
+        }
+
+        let action = desktop_group("nemo/proziphl-compress.nemo_action", "Nemo Action");
+        assert_eq!(key(&action, "Selection"), "notnone");
+        assert_eq!(key(&action, "Extensions"), "any;");
+        let selection = ["/home/anna/Documenti/uno.txt", "/home/anna/Foto 2026", odd];
+        assert_eq!(
+            nemo_launch(key(&action, "Exec"), &selection, true),
+            Launch::Compress(selection.iter().map(PathBuf::from).collect())
+        );
+
+        for file in [
+            "nemo/proziphl-extract-here.nemo_action",
+            "nemo/proziphl-extract-to.nemo_action",
+            "nemo/proziphl-compress.nemo_action",
+        ] {
+            let action = desktop_group(file, "Nemo Action");
+            assert!(key(&action, "Name").contains("ProZipHL"), "{file}");
+            assert!(key(&action, "Name[it]").contains("ProZipHL"), "{file}");
+            assert!(!key(&action, "Name").contains('%'), "{file}");
+            assert!(!key(&action, "Comment").contains('%'), "{file}");
+            assert_eq!(key(&action, "Icon-Name"), "proziphl", "{file}");
+            assert_eq!(key(&action, "Quote"), "double", "{file}");
+            assert_eq!(key(&action, "UriScheme"), "file", "{file}");
+            assert_eq!(key(&action, "Dependencies"), "proziphl;", "{file}");
         }
     }
 

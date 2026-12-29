@@ -1,0 +1,16 @@
+# Nemo (Cinnamon, Linux Mint) action: open one archive with the extraction
+# window shown. Installed by the Linux packages into /usr/share/nemo/actions/.
+# Keep Mimetypes in step with packaging/proziphl.desktop (checked by a unit
+# test in src/main.rs).
+[Nemo Action]
+Name=Extract to… (ProZipHL)
+Name[it]=Estrai in… (ProZipHL)
+Comment=Choose where to extract the archive
+Comment[it]=Scegli dove estrarre l'archivio
+Icon-Name=proziphl
+Exec=proziphl --extract-to %F
+Selection=s
+Mimetypes=application/zip;application/x-7z-compressed;application/vnd.rar;application/x-rar;application/x-tar;application/gzip;application/x-compressed-tar;application/x-bzip2;application/x-xz;application/x-iso9660-image;
+UriScheme=file
+Quote=double
+Dependencies=proziphl;
