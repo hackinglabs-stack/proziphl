@@ -8,6 +8,27 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- GNOME Files (Nautilus) context-menu entries in the `.deb`, `.rpm` and Arch
+  packages: a nautilus-python extension
+  (`/usr/share/nautilus-python/extensions/proziphl-nautilus.py`, active when
+  the optional nautilus-python package is installed; suggested by the `.deb`
+  and `.rpm`, an optional dependency of the Arch package) with *Extract here
+  into a new folder (ProZipHL)* and *Extract to… (ProZipHL)* for a single
+  local archive of the types listed in the desktop entry and *New archive
+  with ProZipHL* for any selection of local items, labelled in English or
+  Italian after the system language. It starts `proziphl` with an argument
+  list (no shell). Supports the Nautilus 4.1, 4.0 and 3.0 extension
+  interfaces. `packaging/test-nautilus.py` (run by the Linux CI job) checks
+  the entries, labels and exact argument lists against stand-in modules;
+  the `.deb` and Arch CI jobs check that the file is installed and removed.
+  Tried by hand in Nautilus 49.6 (`fedora:43` container) under Xvfb with a
+  stand-in program that recorded the arguments: the extraction entries
+  appear only on an archive, all three pass the exact paths (accents,
+  spaces, quotes, `$`, backticks, two selected items); with the real
+  program, *Extract here* extracted the archive into a new folder. Loaded
+  with the real
+  Nautilus 3.0 (Ubuntu 22.04, Nautilus 42) and 4.0 (Debian 12, Nautilus 43)
+  interfaces without opening Nautilus. Not yet on a real GNOME desktop.
 - Nemo actions (Cinnamon, Linux Mint) in the `.deb`, `.rpm` and Arch
   packages (`/usr/share/nemo/actions/`): *Extract here into a new folder
   (ProZipHL)* and *Extract to… (ProZipHL)* for a single archive of the types
