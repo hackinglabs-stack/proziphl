@@ -17,6 +17,9 @@ import types
 import unittest
 from pathlib import Path
 
+# Loading the extension must not leave __pycache__ in the source tree.
+sys.dont_write_bytecode = True
+
 ROOT = Path(__file__).resolve().parent.parent
 EXTENSION = ROOT / "packaging" / "nautilus" / "proziphl-nautilus.py"
 
