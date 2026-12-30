@@ -3,7 +3,7 @@
 Persistent state of the autonomous maintainer runs (read at the start of each
 run, updated with each run's pull request). Newest entries first in each list.
 
-## Current status (2026-12-29)
+## Current status (2026-12-30)
 
 - Version on `main`: 1.0.1. Release `v1.0.1` (2026-12-18): `.deb`, Windows
   installer `ProZipHL-1.0.1-Setup-Windows-x64.exe` and portable ZIP, all built
@@ -83,11 +83,36 @@ run, updated with each run's pull request). Newest entries first in each list.
   g_shell_parse_argv. Clicked under Xvfb with a stand-in `proziphl` in Nemo
   5.6.4 (debian:12) and 6.4.5 (fedora:43): all paths exact. Fedora dnf in
   Docker: add `&protocol=https` to metalinks and disable the openh264 repo.
+- Nautilus extension (run 15): `packaging/nautilus/proziphl-nautilus.py`
+  (nautilus-python; Nautilus API 4.1/4.0/3.0; same three entries; labels
+  it/en from LANGUAGE/LC_ALL/LC_MESSAGES/LANG; GLib.spawn_async with an argv
+  list), installed to `/usr/share/nautilus-python/extensions/` by deb
+  (Suggests python3-nautilus), rpm (Suggests nautilus-python) and Arch
+  (optdepends python-nautilus). Tests: `packaging/test-nautilus.py` with
+  stand-in gi modules, run by the Linux CI job. Clicked under Xvfb in
+  Nautilus 49.6 (fedora:43, run as a non-root user inside
+  `dbus-run-session`, `GSK_RENDERER=cairo`); loaded with the real 3.0
+  (ubuntu:22.04) and 4.0 (debian:12) typelibs. Thunar still to do.
 - Extraction has decompression-bomb limits (`archive::Limits`: 1 TiB total,
   10,000:1 ratio after 1 GiB, 1,000,000 entries) and a 256 MiB free-space
   reserve (run 6), not yet adjustable in the UI.
 
 ## Run log
+
+### 2026-12-30 — run 15 (Nautilus extension)
+
+- CI on `main` (ba31063) green on all 12 jobs. PR #25 (@Anshieee):
+  unchanged, CI run 52061380758 still `action_required`; not merged. No new
+  issues or comments; nothing from @Pietro00x.
+- Roadmap: GNOME Files (Nautilus) context menu (see current status).
+  Local checks (Ubuntu 24.04 container; libarchive-dev reinstalled after
+  `apt-get update`; dockerd started by hand): fmt, clippy -D warnings, 36
+  tests (also LC_ALL=C), 6 Python tests; `.deb` built, contents and
+  Suggests checked. In fedora:43 + Nautilus 49.6 under Xvfb: entries shown
+  only where expected (screenshots checked), exact argv for accents,
+  quotes, `$`, backticks and two items; with the real binary "Extract here"
+  extracted into a new folder. cargo-deny not run locally (dependencies
+  unchanged; CI runs it).
 
 ### 2026-12-29 — run 14 (Nemo actions)
 
@@ -355,9 +380,10 @@ run, updated with each run's pull request). Newest entries first in each list.
 1. Windows: ask testers to verify on real Windows 10/11 (installer,
    Explorer entries); then publish the Windows files with a release.
    "Extract to..." done (run 12). Possible next: "Compress to ZIP/7Z here"
-   one-click entries. Linux: Dolphin done (run 13), Nemo done (run 14);
-   next Nautilus (python extension in /usr/share/nautilus-python/extensions
-   or scripts) and Thunar (per-user uca.xml only).
+   one-click entries. Linux: Dolphin done (run 13), Nemo done (run 14),
+   Nautilus done (run 15); next Thunar (per-user uca.xml only; or a
+   thunar-archive-plugin `.tap` script, used only when ProZipHL is the
+   default archive program).
 2. Decompression limits: UI settings (free-space reserve done in run 6).
 3. Format tests: single streams, ISO, CPIO, AR, hostile TAR done (run 10).
    Left: TAR family (#5, good first issue), LZ4, CAB, LZH, RAR fixture.

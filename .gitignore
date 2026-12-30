@@ -2,3 +2,4 @@
 /dist/
 *.deb
 *.exe
+__pycache__/

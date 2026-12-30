@@ -50,9 +50,17 @@ ProZipHL è un gestore di archivi desktop open source scritto in Rust, basato su
   un singolo archivio, *Nuovo archivio con ProZipHL* su qualsiasi selezione.
   Provato in Nemo 5.6.4 (Debian 12) e Nemo 6.4.5 (Fedora 43) su un display
   virtuale, anche con nomi contenenti spazi, accenti, virgolette e `$`; non
-  ancora su un desktop Cinnamon reale. Le voci del file manager non sono
-  disponibili nell'AppImage e nel Flatpak, che non possono aggiungerle, né
-  per ora in File di GNOME (Nautilus) o Thunar.
+  ancora su un desktop Cinnamon reale.
+- **Menu contestuale di File di GNOME (Nautilus)** (stessi pacchetti; serve
+  il pacchetto facoltativo *nautilus-python*: `python3-nautilus` su
+  Debian/Ubuntu, `nautilus-python` su Fedora, `python-nautilus` su Arch): le
+  stesse tre voci, in italiano o in inglese secondo la lingua del sistema.
+  Provato in Nautilus 49.6 (Fedora 43) su un display virtuale, anche con un
+  nome contenente virgolette, `$` e apici inversi; caricato con le interfacce
+  per estensioni più vecchie di Nautilus 42 (Ubuntu 22.04) e 43 (Debian 12)
+  senza aprire Nautilus; non ancora su un desktop GNOME reale. Le voci del
+  file manager non sono disponibili nell'AppImage e nel Flatpak, che non
+  possono aggiungerle, né per ora in Thunar.
 
 ProZipHL funziona solo in locale: niente telemetria, aggiornamenti remoti o
 servizi in background.

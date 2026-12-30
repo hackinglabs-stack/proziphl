@@ -54,9 +54,10 @@ cross-platform support and safety.
    *Extract to…*, *New archive*) are done in the `.deb`, `.rpm` and Arch
    packages, tried in Dolphin on Plasma 5 and 6 in containers. Nemo
    (Cinnamon) actions with the same three entries are done too, tried in
-   Nemo 5.6 and 6.4 in containers. Still to do: GNOME Files (Nautilus, needs
-   a Python extension or user scripts), Thunar (Xfce, custom actions are
-   per-user only), and a check on real desktops.
+   Nemo 5.6 and 6.4 in containers. GNOME Files (Nautilus) entries are done
+   as a nautilus-python extension, tried in Nautilus 49 in a container.
+   Still to do: Thunar (Xfce, custom actions are per-user only), and a check
+   on real desktops.
 
 ## Later (1.1+)
 
