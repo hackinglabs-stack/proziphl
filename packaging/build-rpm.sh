@@ -28,6 +28,7 @@ install -Dm644 packaging/nemo/proziphl-extract-here.nemo_action "$stage/usr/shar
 install -Dm644 packaging/nemo/proziphl-extract-to.nemo_action "$stage/usr/share/nemo/actions/proziphl-extract-to.nemo_action"
 install -Dm644 packaging/nemo/proziphl-compress.nemo_action "$stage/usr/share/nemo/actions/proziphl-compress.nemo_action"
 install -Dm644 packaging/nautilus/proziphl-nautilus.py "$stage/usr/share/nautilus-python/extensions/proziphl-nautilus.py"
+install -Dm755 packaging/thunar/proziphl.tap "$stage/usr/libexec/thunar-archive-plugin/proziphl.tap"
 install -Dm644 LICENSE "$stage/usr/share/licenses/proziphl/LICENSE"
 python3 packaging/notices.py "$target" "$stage/usr/share/licenses/proziphl/third-party"
 
@@ -61,6 +62,7 @@ Requires:       libwayland-egl.so.1()(64bit)
 Requires:       libdbus-1.so.3()(64bit)
 Requires:       (zenity or xdg-desktop-portal-gtk or xdg-desktop-portal-kde or xdg-desktop-portal-gnome)
 Suggests:       nautilus-python
+Suggests:       thunar-archive-plugin
 
 %description
 ProZipHL opens and extracts common archive formats and creates ZIP and 7Z
@@ -80,6 +82,7 @@ cp -a "$stage/." %{buildroot}/
 /usr/share/nemo/actions/proziphl-extract-to.nemo_action
 /usr/share/nemo/actions/proziphl-compress.nemo_action
 /usr/share/nautilus-python/extensions/proziphl-nautilus.py
+/usr/libexec/thunar-archive-plugin/proziphl.tap
 
 %changelog
 * $(LC_ALL=C date -u +'%a %b %d %Y') ProZipHL maintainers - $version-$release

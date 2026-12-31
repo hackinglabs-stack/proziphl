@@ -105,12 +105,14 @@ jobs:
           test -f /usr/share/nemo/actions/proziphl-extract-to.nemo_action
           test -f /usr/share/nemo/actions/proziphl-compress.nemo_action
           test -f /usr/share/nautilus-python/extensions/proziphl-nautilus.py
+          test -x /usr/libexec/thunar-archive-plugin/proziphl.tap
           if ldd /usr/bin/proziphl | grep 'not found'; then exit 1; fi
           sudo apt-get remove -y proziphl
           test ! -e /usr/bin/proziphl
           test ! -e /usr/share/kio/servicemenus/proziphl-extract.desktop
           test ! -e /usr/share/nemo/actions/proziphl-compress.nemo_action
           test ! -e /usr/share/nautilus-python/extensions/proziphl-nautilus.py
+          test ! -e /usr/libexec/thunar-archive-plugin/proziphl.tap
       - uses: actions/upload-artifact@v4
         with:
           name: proziphl-deb

@@ -92,6 +92,12 @@ impl ExtractOptions {
             .filter(|path| !path.as_os_str().is_empty())
             .unwrap_or(Path::new("."))
             .to_path_buf();
+        Self::inside(destination)
+    }
+
+    /// The same safe defaults, with the new subfolder created inside
+    /// `destination` instead.
+    pub fn inside(destination: PathBuf) -> Self {
         Self {
             destination,
             subfolder: true,

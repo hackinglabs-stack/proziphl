@@ -1,0 +1,47 @@
+#!/bin/sh
+# proziphl.tap - ProZipHL wrapper for the Thunar archive plug-in
+# (thunar-archive-plugin, Xfce).
+#
+# Thunar shows "Create Archive...", "Extract Here" and "Extract To..." in the
+# context menu of files and archives, and "Extract here" when an archive is
+# dragged onto a folder. The plug-in runs this script when ProZipHL is the
+# default application for the selected archives (to create an archive: for
+# ZIP and TAR), as
+#
+#     proziphl.tap ACTION FOLDER FILE...
+#
+# FOLDER is the folder to extract into (the archive's folder, or the folder
+# the archive was dropped on) or, for "create", the folder being shown.
+# The files are absolute paths. Each archive is opened in its own window.
+#
+# Copyright (c) 2026 Hacking Labs APS. MIT licence (see LICENSE).
+
+if [ "$#" -lt 3 ]; then
+	echo "Usage: proziphl.tap ACTION FOLDER FILE..." >&2
+	exit 1
+fi
+action=$1
+folder=$2
+shift 2
+
+case $action in
+create)
+	exec proziphl --compress -- "$@"
+	;;
+extract-here)
+	for archive in "$@"; do
+		proziphl --extract-here --destination "$folder" -- "$archive" &
+	done
+	wait
+	;;
+extract-to)
+	for archive in "$@"; do
+		proziphl --extract-to --destination "$folder" -- "$archive" &
+	done
+	wait
+	;;
+*)
+	echo "Unsupported action '$action'" >&2
+	exit 1
+	;;
+esac

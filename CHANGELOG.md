@@ -8,6 +8,26 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Thunar (Xfce) support through thunar-archive-plugin: a
+  `packaging/thunar/proziphl.tap` wrapper installed by the `.deb` and `.rpm`
+  (`/usr/libexec/thunar-archive-plugin/`, plug-in suggested) and the Arch
+  package (`/usr/lib/xfce4/thunar-archive-plugin/`, optional dependency).
+  When ProZipHL is the default application for an archive type, Thunar's
+  *Extract Here*, *Extract To…* and *Create Archive…* entries (and the
+  drag-and-drop *Extract here*) run ProZipHL, one window per archive. A unit
+  test runs the wrapper with a stand-in `proziphl` and checks the exact
+  command lines (accents, quotes, `$`, backticks, a name containing
+  `--compress`, several archives); the `.deb` and Arch CI jobs check that
+  it is installed and removed. Tried by hand in Thunar 4.20.9 with
+  thunar-archive-plugin 0.6.0 (`fedora:43` container) under Xvfb with the
+  real program: *Extract Here* extracted an accented ZIP into a new folder,
+  *Extract To…* opened the extraction window on the archive's folder,
+  *Create Archive…* opened *New archive* with the selected file. The
+  drag-and-drop entry did not appear in that test, so it is covered only by
+  the unit test. Not yet on a real Xfce desktop.
+- `--destination DIR` command-line option for `--extract-here` (extract into
+  a new folder inside `DIR` instead of next to the archive) and
+  `--extract-to` (suggest `DIR` in the extraction window).
 - GNOME Files (Nautilus) context-menu entries in the `.deb`, `.rpm` and Arch
   packages: a nautilus-python extension
   (`/usr/share/nautilus-python/extensions/proziphl-nautilus.py`, active when
