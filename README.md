@@ -34,7 +34,8 @@ ProZipHL is an open-source desktop archive manager written in Rust, built on
   extracts into a new folder next to the archive without replacing anything,
   `proziphl --extract-to ARCHIVE` opens it with the extraction window ready
   to choose the folder, `proziphl --compress PATH...` starts a new archive
-  with those items. The Windows installer can add *Open with*, context-menu
+  with those items; `--destination DIR` makes the two extraction options use
+  `DIR` instead of the archive's folder. The Windows installer can add *Open with*, context-menu
   (*Open*, *Extract here*, *Extract to…*) and *Send to* entries, never changing your default programs (tested in CI,
   not yet on real Windows 10/11 machines).
 - **KDE Dolphin context menu** (Linux `.deb`, `.rpm` and Arch packages):
@@ -56,8 +57,20 @@ ProZipHL is an open-source desktop archive manager written in Rust, built on
   Nautilus 49.6 (Fedora 43) on a virtual display, including a name with
   quotes, `$` and backticks; loaded with the older extension interfaces of
   Nautilus 42 (Ubuntu 22.04) and 43 (Debian 12) without opening Nautilus;
-  not yet on a real GNOME desktop. File-manager entries are not available in
-  the AppImage and Flatpak, which cannot add them, nor yet in Thunar.
+  not yet on a real GNOME desktop.
+- **Thunar context menu** (Xfce; same packages; needs the optional
+  *thunar-archive-plugin* package, and ProZipHL as the default application
+  for the archive type): Thunar's own *Extract Here*, *Extract To…* and
+  *Create Archive…* entries run ProZipHL. *Extract Here* uses a new folder
+  named after the archive and never replaces files. Tried in Thunar 4.20.9
+  with thunar-archive-plugin 0.6.0 (Fedora 43) on a virtual display: all
+  three entries, with the real program extracting an archive with an
+  accented name. The drag-and-drop *Extract here* entry is supported by the
+  wrapper and its tests but did not appear in that test; not yet tried on a
+  real Xfce desktop.
+
+File-manager entries are not available in the AppImage and Flatpak, which
+cannot add them.
 
 ProZipHL works entirely offline: no telemetry, no remote updates, no
 background services.

@@ -34,7 +34,9 @@ ProZipHL è un gestore di archivi desktop open source scritto in Rust, basato su
   ARCHIVIO` estrae in una nuova cartella accanto all'archivio senza sostituire
   nulla, `proziphl --extract-to ARCHIVIO` lo apre con la finestra di
   estrazione pronta per scegliere la cartella, `proziphl --compress
-  PERCORSI...` avvia un nuovo archivio con quegli elementi. L'installer per
+  PERCORSI...` avvia un nuovo archivio con quegli elementi; `--destination
+  CARTELLA` fa usare alle due opzioni di estrazione `CARTELLA` al posto della
+  cartella dell'archivio. L'installer per
   Windows può aggiungere le voci *Apri con*, del menu contestuale (*Apri*,
   *Estrai qui*, *Estrai in…*) e di *Invia a*, senza mai cambiare i
   programmi predefiniti (testato nella CI, non ancora su macchine reali
@@ -58,9 +60,20 @@ ProZipHL è un gestore di archivi desktop open source scritto in Rust, basato su
   Provato in Nautilus 49.6 (Fedora 43) su un display virtuale, anche con un
   nome contenente virgolette, `$` e apici inversi; caricato con le interfacce
   per estensioni più vecchie di Nautilus 42 (Ubuntu 22.04) e 43 (Debian 12)
-  senza aprire Nautilus; non ancora su un desktop GNOME reale. Le voci del
-  file manager non sono disponibili nell'AppImage e nel Flatpak, che non
-  possono aggiungerle, né per ora in Thunar.
+  senza aprire Nautilus; non ancora su un desktop GNOME reale.
+- **Menu contestuale di Thunar** (Xfce; stessi pacchetti; serve il pacchetto
+  facoltativo *thunar-archive-plugin* e ProZipHL come applicazione
+  predefinita per quel tipo di archivio): le voci di Thunar *Estrai qui*,
+  *Estrai in…* e *Crea archivio…* avviano ProZipHL. *Estrai qui* usa una
+  nuova cartella con il nome dell'archivio e non sostituisce mai i file.
+  Provato in Thunar 4.20.9 con thunar-archive-plugin 0.6.0 (Fedora 43) su un
+  display virtuale: tutte e tre le voci, con il programma reale che ha
+  estratto un archivio dal nome accentato. La voce *Estrai qui* del
+  trascinamento è gestita dallo script e dai suoi test, ma non è comparsa in
+  quella prova; non ancora provato su un desktop Xfce reale.
+
+Le voci del file manager non sono disponibili nell'AppImage e nel Flatpak,
+che non possono aggiungerle.
 
 ProZipHL funziona solo in locale: niente telemetria, aggiornamenti remoti o
 servizi in background.

@@ -101,6 +101,10 @@ fn window_icon() -> Result<egui::IconData, image::ImageError> {
 ///   it, never replacing existing files;
 /// - `proziphl --extract-to ARCHIVE` opens it and shows the extraction
 ///   window, where the user chooses the destination folder;
+/// - `--destination DIR`, only with `--extract-here` or `--extract-to`,
+///   extracts into (or suggests) `DIR` instead of the archive's folder (used
+///   by the Thunar archive plug-in, whose drag-and-drop "Extract here" names
+///   the folder the archive was dropped on);
 /// - `proziphl --compress PATH...` starts a new archive with these files and
 ///   folders (the Windows "Send to" entry passes every selected item);
 /// - `--screenshot PNG` saves a picture of the window and closes it (used by
@@ -117,6 +121,7 @@ const ACTIONS: [&str; 3] = ["--extract-here", "--extract-to", "--compress"];
 fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<CommandLine, String> {
     let mut args = args.into_iter();
     let mut screenshot = None;
+    let mut destination = None;
     let mut action = None;
     let mut paths = Vec::new();
     let mut options_ended = false;
@@ -132,6 +137,14 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<CommandLine, S
             Some("--screenshot") => {
                 let path = args.next().ok_or("Specificare il percorso del PNG.")?;
                 screenshot = Some(PathBuf::from(path));
+            }
+            Some("--destination") => {
+                let path = args
+                    .next()
+                    .ok_or("Specificare la cartella di destinazione.")?;
+                if destination.replace(PathBuf::from(path)).is_some() {
+                    return Err("Indicare una sola cartella di destinazione.".to_owned());
+                }
             }
             Some(other) => {
                 let Some(&name) = ACTIONS.iter().find(|name| **name == other) else {
@@ -149,10 +162,19 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<CommandLine, S
                 return Err(format!("{name} richiede un solo archivio."));
             };
             if name == "--extract-here" {
-                Launch::ExtractHere(path)
+                Launch::ExtractHere {
+                    archive: path,
+                    destination,
+                }
             } else {
-                Launch::ExtractTo(path)
+                Launch::ExtractTo {
+                    archive: path,
+                    destination,
+                }
             }
+        }
+        _ if destination.is_some() => {
+            return Err("--destination si usa solo con --extract-here o --extract-to.".to_owned());
         }
         Some(_) if paths.is_empty() => {
             return Err("--compress richiede almeno un file o una cartella.".to_owned());
@@ -241,6 +263,20 @@ mod tests {
         parse(args).expect("valid command line").launch
     }
 
+    fn extract_here(archive: impl Into<PathBuf>) -> Launch {
+        Launch::ExtractHere {
+            archive: archive.into(),
+            destination: None,
+        }
+    }
+
+    fn extract_to(archive: impl Into<PathBuf>) -> Launch {
+        Launch::ExtractTo {
+            archive: archive.into(),
+            destination: None,
+        }
+    }
+
     #[test]
     fn command_line_chooses_what_the_window_does() {
         assert_eq!(launch(&[]), Launch::Home);
@@ -248,11 +284,11 @@ mod tests {
         assert_eq!(launch(&["a.zip", "b.zip"]), Launch::Open("a.zip".into()));
         assert_eq!(
             launch(&["--extract-here", "C:\\Dati\\foto è.7z"]),
-            Launch::ExtractHere("C:\\Dati\\foto è.7z".into())
+            extract_here("C:\\Dati\\foto è.7z")
         );
         assert_eq!(
             launch(&["--extract-to", "D:\\Archivi\\città.zip"]),
-            Launch::ExtractTo("D:\\Archivi\\città.zip".into())
+            extract_to("D:\\Archivi\\città.zip")
         );
         assert_eq!(
             launch(&["--compress", "uno.txt", "Cartella", "due.pdf"]),
@@ -264,7 +300,26 @@ mod tests {
         );
         let line = parse(&["--screenshot", "shot.png", "--extract-here", "a.zip"]).unwrap();
         assert_eq!(line.screenshot, Some(PathBuf::from("shot.png")));
-        assert_eq!(line.launch, Launch::ExtractHere("a.zip".into()));
+        assert_eq!(line.launch, extract_here("a.zip"));
+        assert_eq!(
+            launch(&[
+                "--destination",
+                "/home/anna/Foto",
+                "--extract-here",
+                "a.zip"
+            ]),
+            Launch::ExtractHere {
+                archive: "a.zip".into(),
+                destination: Some("/home/anna/Foto".into()),
+            }
+        );
+        assert_eq!(
+            launch(&["--extract-to", "a.zip", "--destination", "--compress"]),
+            Launch::ExtractTo {
+                archive: "a.zip".into(),
+                destination: Some("--compress".into()),
+            }
+        );
     }
 
     #[test]
@@ -280,6 +335,17 @@ mod tests {
             &["--extract-to", "--extract-to", "a.zip"],
             &["--delete", "a.zip"],
             &["--screenshot"],
+            &["--extract-here", "a.zip", "--destination"],
+            &["--destination", "d", "a.zip"],
+            &["--destination", "d", "--compress", "a.txt"],
+            &[
+                "--destination",
+                "d",
+                "--destination",
+                "e",
+                "--extract-to",
+                "a.zip",
+            ],
         ] {
             assert!(parse(args).is_err(), "{args:?}");
         }
@@ -366,12 +432,12 @@ mod tests {
         let here = desktop_group("kde/proziphl-extract.desktop", "Desktop Action extractHere");
         assert_eq!(
             exec_launch(key(&here, "Exec"), &[archive]),
-            Launch::ExtractHere(archive.into())
+            extract_here(archive)
         );
         let to = desktop_group("kde/proziphl-extract.desktop", "Desktop Action extractTo");
         assert_eq!(
             exec_launch(key(&to, "Exec"), &[archive]),
-            Launch::ExtractTo(archive.into())
+            extract_to(archive)
         );
 
         let compress = desktop_group("kde/proziphl-compress.desktop", "Desktop Entry");
@@ -470,9 +536,9 @@ mod tests {
         for (file, expected) in [
             (
                 "nemo/proziphl-extract-here.nemo_action",
-                Launch::ExtractHere as fn(PathBuf) -> Launch,
+                extract_here as fn(PathBuf) -> Launch,
             ),
-            ("nemo/proziphl-extract-to.nemo_action", Launch::ExtractTo),
+            ("nemo/proziphl-extract-to.nemo_action", extract_to),
         ] {
             let action = desktop_group(file, "Nemo Action");
             assert_eq!(key(&action, "Selection"), "s", "{file}");
@@ -513,6 +579,110 @@ mod tests {
             assert_eq!(key(&action, "UriScheme"), "file", "{file}");
             assert_eq!(key(&action, "Dependencies"), "proziphl;", "{file}");
         }
+    }
+
+    /// Runs `packaging/thunar/proziphl.tap` the way the Thunar archive
+    /// plug-in does (`g_spawn_async` with an argument vector, no shell
+    /// parsing of the paths), with a stand-in `proziphl` first on `PATH`
+    /// that records its arguments, and returns what each `proziphl` run
+    /// would do.
+    #[cfg(unix)]
+    fn thunar_launches(action: &str, folder: &str, files: &[&str]) -> Vec<Launch> {
+        use std::os::unix::ffi::OsStrExt;
+        use std::os::unix::fs::PermissionsExt;
+
+        let dir =
+            std::env::temp_dir().join(format!("proziphl-thunar-{action}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let bin = dir.join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let stub = bin.join("proziphl");
+        std::fs::write(
+            &stub,
+            "#!/bin/sh\nprintf '%s\\0' \"$@\" > \"$PROZIPHL_LOG.$$\"\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let mut path = std::ffi::OsString::from(&bin);
+        if let Some(rest) = std::env::var_os("PATH") {
+            path.push(":");
+            path.push(rest);
+        }
+        let status = std::process::Command::new("sh")
+            .arg(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/packaging/thunar/proziphl.tap"
+            ))
+            .arg(action)
+            .arg(folder)
+            .args(files)
+            .env("PATH", path)
+            .env("PROZIPHL_LOG", dir.join("run"))
+            .status()
+            .expect("sh runs");
+        assert!(status.success(), "{action}: {status}");
+
+        let mut launches = Vec::new();
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let entry = entry.unwrap();
+            if !entry.file_name().as_bytes().starts_with(b"run.") {
+                continue;
+            }
+            let bytes = std::fs::read(entry.path()).unwrap();
+            let args = bytes
+                .strip_suffix(b"\0")
+                .unwrap_or(&bytes)
+                .split(|byte| *byte == 0)
+                .map(|arg| std::ffi::OsStr::from_bytes(arg).to_owned());
+            launches.push(parse_args(args).expect("valid command line").launch);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+        launches
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn thunar_archive_plugin_wrapper_runs_the_matching_actions() {
+        let folder = "/home/anna/Scaricati";
+        let archive = "/home/anna/Scaricati/città è.zip";
+        let odd = "/home/anna/l'archivio \"$HOME\" `x`\\ --compress.7z";
+        let dropped_on = "/home/anna/Foto 2026";
+
+        // "Extract Here" from the context menu (the archive's folder) and
+        // from a drag and drop (the folder it was dropped on).
+        for destination in [folder, dropped_on] {
+            assert_eq!(
+                thunar_launches("extract-here", destination, &[archive]),
+                [Launch::ExtractHere {
+                    archive: archive.into(),
+                    destination: Some(destination.into()),
+                }]
+            );
+        }
+        assert_eq!(
+            thunar_launches("extract-to", folder, &[odd]),
+            [Launch::ExtractTo {
+                archive: odd.into(),
+                destination: Some(folder.into()),
+            }]
+        );
+        // Several archives: one window each.
+        let launches = thunar_launches("extract-here", folder, &[archive, odd]);
+        assert_eq!(launches.len(), 2);
+        for path in [archive, odd] {
+            assert!(launches.contains(&Launch::ExtractHere {
+                archive: path.into(),
+                destination: Some(folder.into()),
+            }));
+        }
+
+        let selection = ["/home/anna/Documenti/uno.txt", "/home/anna/Foto 2026", odd];
+        assert_eq!(
+            thunar_launches("create", folder, &selection),
+            [Launch::Compress(
+                selection.iter().map(PathBuf::from).collect()
+            )]
+        );
     }
 
     #[test]

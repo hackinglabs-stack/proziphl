@@ -26,12 +26,20 @@ pub enum Launch {
     Home,
     /// Open an archive.
     Open(PathBuf),
-    /// Extract an archive into a new folder next to it, never replacing
-    /// existing files, then show its contents.
-    ExtractHere(PathBuf),
+    /// Extract an archive into a new folder next to it (or inside
+    /// `destination`), never replacing existing files, then show its
+    /// contents.
+    ExtractHere {
+        archive: PathBuf,
+        destination: Option<PathBuf>,
+    },
     /// Open an archive and show the extraction window at once, so that the
-    /// user chooses the destination folder and the options.
-    ExtractTo(PathBuf),
+    /// user chooses the destination folder (suggested: `destination`, or the
+    /// archive's folder) and the options.
+    ExtractTo {
+        archive: PathBuf,
+        destination: Option<PathBuf>,
+    },
     /// Start a new archive with these files and folders.
     Compress(Vec<PathBuf>),
 }
@@ -77,8 +85,9 @@ enum Job {
     Open {
         path: PathBuf,
         password: String,
-        /// Show the extraction window once the archive is open.
-        then_extract: bool,
+        /// Show the extraction window once the archive is open, suggesting
+        /// this destination folder.
+        then_extract: Option<PathBuf>,
     },
     Create {
         paths: Vec<PathBuf>,
@@ -100,6 +109,7 @@ enum Job {
     ExtractHere {
         path: PathBuf,
         password: String,
+        destination: Option<PathBuf>,
     },
     Preview {
         path: PathBuf,
@@ -160,7 +170,11 @@ impl Job {
                 let summary = archive::extract(path, password, selection.as_ref(), options)?;
                 Ok(Outcome::Message(extraction_message(&summary, false)))
             }
-            Self::ExtractHere { path, password } => {
+            Self::ExtractHere {
+                path,
+                password,
+                destination,
+            } => {
                 let listing = archive::list(path, password)?;
                 if listing.encrypted && password.is_empty() {
                     return Err(io::Error::new(
@@ -168,7 +182,10 @@ impl Job {
                         "Inserisci la password dell'archivio.",
                     ));
                 }
-                let options = ExtractOptions::next_to(path);
+                let options = match destination {
+                    Some(destination) => ExtractOptions::inside(destination.clone()),
+                    None => ExtractOptions::next_to(path),
+                };
                 let summary = archive::extract(path, password, None, &options)?;
                 Ok(Outcome::Opened {
                     path: path.clone(),
@@ -366,12 +383,13 @@ impl ProZip {
                             self.draft = Draft::default();
                         }
                         if let Job::Open {
-                            path,
-                            then_extract: true,
+                            then_extract: Some(destination),
                             ..
                         } = &job
                         {
-                            self.dialog = Some(Dialog::Extraction(ExtractOptions::next_to(path)));
+                            self.dialog = Some(Dialog::Extraction(ExtractOptions::inside(
+                                destination.clone(),
+                            )));
                         }
                         if let Some(message) = message {
                             self.notice = Some((message, false));
@@ -445,7 +463,7 @@ impl ProZip {
                 Job::Open {
                     path,
                     password: String::new(),
-                    then_extract: false,
+                    then_extract: None,
                 },
                 false,
             ),
@@ -584,23 +602,34 @@ impl ProZip {
             match launch {
                 Launch::Home => {}
                 Launch::Open(path) => self.action(ctx, Action::Open(path)),
-                Launch::ExtractHere(path) => self.start(
+                Launch::ExtractHere {
+                    archive,
+                    destination,
+                } => self.start(
                     ctx,
                     Job::ExtractHere {
-                        path,
+                        path: archive,
                         password: String::new(),
+                        destination,
                     },
                     false,
                 ),
-                Launch::ExtractTo(path) => self.start(
-                    ctx,
-                    Job::Open {
-                        path,
-                        password: String::new(),
-                        then_extract: true,
-                    },
-                    false,
-                ),
+                Launch::ExtractTo {
+                    archive,
+                    destination,
+                } => {
+                    let destination = destination
+                        .unwrap_or_else(|| ExtractOptions::next_to(&archive).destination);
+                    self.start(
+                        ctx,
+                        Job::Open {
+                            path: archive,
+                            password: String::new(),
+                            then_extract: Some(destination),
+                        },
+                        false,
+                    );
+                }
                 Launch::Compress(paths) => {
                     self.page = Page::Create;
                     self.add_to_draft(paths);
@@ -1686,7 +1715,10 @@ mod tests {
     fn extract_to_opens_the_archive_and_asks_for_the_destination() {
         let dir = scratch("extract-to");
         let zip = sample_zip(&dir);
-        let app = launch(Launch::ExtractTo(zip.clone()));
+        let app = launch(Launch::ExtractTo {
+            archive: zip.clone(),
+            destination: None,
+        });
         assert!(app.page == Page::Archive);
         assert_eq!(app.opened.as_ref().map(|opened| &opened.path), Some(&zip));
         match &app.dialog {
@@ -1698,6 +1730,60 @@ mod tests {
         }
         // Nothing is written before the user confirms.
         assert!(!dir.join("Prova è").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn extract_to_suggests_the_given_destination() {
+        let dir = scratch("extract-to-destination");
+        let zip = sample_zip(&dir);
+        let elsewhere = dir.join("Altrove");
+        let app = launch(Launch::ExtractTo {
+            archive: zip,
+            destination: Some(elsewhere.clone()),
+        });
+        match &app.dialog {
+            Some(Dialog::Extraction(options)) => assert_eq!(options.destination, elsewhere),
+            _ => panic!("the extraction window is not shown"),
+        }
+        assert!(!elsewhere.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn extract_here_uses_a_new_folder_next_to_the_archive_or_in_the_destination() {
+        let dir = scratch("extract-here");
+        let zip = sample_zip(&dir);
+        let app = launch(Launch::ExtractHere {
+            archive: zip.clone(),
+            destination: None,
+        });
+        assert!(matches!(&app.notice, Some((_, false))));
+        assert_eq!(
+            std::fs::read_to_string(dir.join("Prova è").join("città.txt")).unwrap(),
+            "ciao"
+        );
+
+        // A drag and drop onto another folder (Thunar): the new folder is
+        // created there, and nothing else is written next to the archive.
+        let dropped_on = dir.join("Foto 2026");
+        std::fs::create_dir(&dropped_on).unwrap();
+        let app = launch(Launch::ExtractHere {
+            archive: zip,
+            destination: Some(dropped_on.clone()),
+        });
+        assert!(matches!(&app.notice, Some((_, false))));
+        assert!(app.page == Page::Archive);
+        assert_eq!(
+            std::fs::read_to_string(dropped_on.join("Prova è").join("città.txt")).unwrap(),
+            "ciao"
+        );
+        let mut names: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect();
+        names.sort();
+        assert_eq!(names, ["Foto 2026", "Prova è", "Prova è.zip", "città.txt"]);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -1714,7 +1800,10 @@ mod tests {
     #[test]
     fn extract_to_reports_an_archive_that_does_not_open() {
         let dir = scratch("extract-to-missing");
-        let app = launch(Launch::ExtractTo(dir.join("missing.zip")));
+        let app = launch(Launch::ExtractTo {
+            archive: dir.join("missing.zip"),
+            destination: None,
+        });
         assert!(app.dialog.is_none());
         assert!(matches!(&app.notice, Some((_, true))));
         std::fs::remove_dir_all(&dir).unwrap();

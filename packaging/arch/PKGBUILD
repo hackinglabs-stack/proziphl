@@ -31,6 +31,7 @@ optdepends=(
   'xdg-desktop-portal: native file dialogs (with a backend such as xdg-desktop-portal-gtk or -kde)'
   'zenity: file dialogs without a desktop portal'
   'python-nautilus: GNOME Files (Nautilus) context-menu entries'
+  'thunar-archive-plugin: Thunar (Xfce) archive context-menu entries'
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
 sha256sums=('2a5cc3ca07041566ef96174d15ef0de5a236deae33d2521d1572300299075cd2')
@@ -69,6 +70,7 @@ package() {
   install -Dm644 packaging/nemo/proziphl-extract-to.nemo_action "$pkgdir/usr/share/nemo/actions/proziphl-extract-to.nemo_action"
   install -Dm644 packaging/nemo/proziphl-compress.nemo_action "$pkgdir/usr/share/nemo/actions/proziphl-compress.nemo_action"
   install -Dm644 packaging/nautilus/proziphl-nautilus.py "$pkgdir/usr/share/nautilus-python/extensions/proziphl-nautilus.py"
+  install -Dm755 packaging/thunar/proziphl.tap "$pkgdir/usr/lib/xfce4/thunar-archive-plugin/proziphl.tap"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   python packaging/notices.py "$CARCH-unknown-linux-gnu" "$pkgdir/usr/share/licenses/$pkgname/third-party"
 }

@@ -56,8 +56,9 @@ cross-platform support and safety.
    (Cinnamon) actions with the same three entries are done too, tried in
    Nemo 5.6 and 6.4 in containers. GNOME Files (Nautilus) entries are done
    as a nautilus-python extension, tried in Nautilus 49 in a container.
-   Still to do: Thunar (Xfce, custom actions are per-user only), and a check
-   on real desktops.
+   Thunar (Xfce) uses ProZipHL through thunar-archive-plugin when ProZipHL is
+   the default archive application, tried in Thunar 4.20 in a container.
+   Still to do: a check on real desktops.
 
 ## Later (1.1+)
 

@@ -21,6 +21,7 @@ test -f /usr/share/nemo/actions/proziphl-extract-here.nemo_action
 test -f /usr/share/nemo/actions/proziphl-extract-to.nemo_action
 test -f /usr/share/nemo/actions/proziphl-compress.nemo_action
 test -f /usr/share/nautilus-python/extensions/proziphl-nautilus.py
+test -x /usr/lib/xfce4/thunar-archive-plugin/proziphl.tap
 if ldd /usr/bin/proziphl | grep 'not found'; then exit 1; fi
 
 # Smoke test: the window must open and the program must keep running.
@@ -45,4 +46,5 @@ test ! -e /usr/share/applications/proziphl.desktop
 test ! -e /usr/share/kio/servicemenus/proziphl-extract.desktop
 test ! -e /usr/share/nemo/actions/proziphl-compress.nemo_action
 test ! -e /usr/share/nautilus-python/extensions/proziphl-nautilus.py
+test ! -e /usr/lib/xfce4/thunar-archive-plugin/proziphl.tap
 echo "Arch package install, start and removal: OK"
