@@ -78,7 +78,7 @@ L'installer scrive soltanto:
   `Applications\ProZipHL.exe`, un valore `ProZipHL.Archive` nell'elenco
   `OpenWithProgids` di ogni estensione di archivio, le voci del menu
   contestuale in `SystemFileAssociations\.<estensione>\shell` e il
-  collegamento in *Invia a*.
+  i due collegamenti in *Invia a*.
 
 Non installa servizi, attività pianificate o controlli di aggiornamento e
 **non cambia mai il programma predefinito** di un tipo di file: Windows 10 e 11
@@ -93,6 +93,7 @@ lasciano a voi questa scelta (clic destro su un archivio → **Apri con** →
 | Idem | **Estrai qui in una nuova cartella (ProZipHL)** | Estrae tutto in una nuova cartella con il nome dell'archivio, accanto all'archivio, con le stesse protezioni dell'estrazione normale (nessuna scrittura fuori da quella cartella, limiti contro le decompression bomb) e **senza sostituire** i file già presenti; poi mostra l'archivio. Se l'archivio è protetto, ProZipHL chiede la password. |
 | Idem | **Estrai in... (ProZipHL)** | Apre l'archivio con la finestra di estrazione già aperta: scegliete la cartella di destinazione, se creare una sottocartella con il nome dell'archivio, se mantenere la struttura delle cartelle e cosa fare con i file già presenti (*Salta* è la scelta predefinita). Nulla viene scritto finché non premete **Estrai**. |
 | Clic destro su file o cartelle → **Invia a** | **Nuovo archivio con ProZipHL** | Apre ProZipHL su *Nuovo archivio* con tutti gli elementi selezionati già aggiunti. |
+| Clic destro su file o cartelle → **Invia a** | **Comprimi in ZIP (ProZipHL)** | Crea subito uno ZIP con tutti gli elementi selezionati, accanto a essi (con il nome dell'elemento, o della cartella se sono più di uno; aggiunge " (2)", " (3)"... invece di sostituire un file esistente), poi lo mostra. |
 | Elenco **Apri con** di ogni estensione che ProZipHL apre | **ProZipHL** | Permette di scegliere ProZipHL per quel tipo di file. |
 
 In Windows 11 le voci del menu contestuale sono nel menu classico: clic

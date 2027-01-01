@@ -8,6 +8,22 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- One-click *Compress to ZIP*: the new `--compress-zip PATH...` option
+  creates a ZIP archive of the given files and folders at once, in the folder
+  of the first item, named after it (a file without its extension, or a
+  folder) or, for several items, after that folder; when the name is taken
+  (by a file, a folder or even a dangling link), " (2)", " (3)"... is added,
+  so nothing is ever replaced. The new archive is then shown. Entries added
+  to KDE Dolphin (*Compress to ZIP (ProZipHL)* in the existing service menu),
+  Nemo (a new `proziphl-compress-zip.nemo_action`, installed by the `.deb`,
+  `.rpm` and Arch packages), Nautilus (a fourth extension entry) and the
+  Windows installer (a second *Send to* shortcut, removed on update and
+  uninstall). Tests: naming rules and taken names, the interface job
+  (existing archive left untouched, unreadable selection creates nothing),
+  command line, KDE/Nemo/Nautilus entries; the Windows CI job checks the
+  shortcut and runs `--compress-zip` next to an existing archive. The
+  program itself was run with `--compress-zip` under Xvfb; the new menu
+  entries have not yet been clicked inside Dolphin, Nemo or Nautilus.
 - Thunar (Xfce) support through thunar-archive-plugin: a
   `packaging/thunar/proziphl.tap` wrapper installed by the `.deb` and `.rpm`
   (`/usr/libexec/thunar-archive-plugin/`, plug-in suggested) and the Arch

@@ -157,10 +157,11 @@ class NautilusExtensionTest(unittest.TestCase):
                         "ProZipHL::extract-here": ["proziphl", "--extract-here", path],
                         "ProZipHL::extract-to": ["proziphl", "--extract-to", path],
                         "ProZipHL::compress": ["proziphl", "--compress", path],
+                        "ProZipHL::compress-zip": ["proziphl", "--compress-zip", path],
                     },
                 )
 
-    def test_other_selections_only_get_new_archive(self):
+    def test_other_selections_only_get_the_compress_entries(self):
         selections = [
             [FakeFile("/home/anna/uno.txt")],
             [FakeFile("/home/anna/Foto 2026", "inode/directory", directory=True)],
@@ -171,7 +172,14 @@ class NautilusExtensionTest(unittest.TestCase):
             items, spawned = self.items(files)
             self.assertEqual(
                 self.run_all(items, spawned),
-                {"ProZipHL::compress": ["proziphl", "--compress", *(f.path for f in files)]},
+                {
+                    "ProZipHL::compress": ["proziphl", "--compress", *(f.path for f in files)],
+                    "ProZipHL::compress-zip": [
+                        "proziphl",
+                        "--compress-zip",
+                        *(f.path for f in files),
+                    ],
+                },
             )
 
     def test_non_local_items_get_no_entries(self):

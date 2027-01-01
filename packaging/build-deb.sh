@@ -25,6 +25,7 @@ install -Dm644 packaging/kde/proziphl-compress.desktop "$package/usr/share/kio/s
 install -Dm644 packaging/nemo/proziphl-extract-here.nemo_action "$package/usr/share/nemo/actions/proziphl-extract-here.nemo_action"
 install -Dm644 packaging/nemo/proziphl-extract-to.nemo_action "$package/usr/share/nemo/actions/proziphl-extract-to.nemo_action"
 install -Dm644 packaging/nemo/proziphl-compress.nemo_action "$package/usr/share/nemo/actions/proziphl-compress.nemo_action"
+install -Dm644 packaging/nemo/proziphl-compress-zip.nemo_action "$package/usr/share/nemo/actions/proziphl-compress-zip.nemo_action"
 install -Dm644 packaging/nautilus/proziphl-nautilus.py "$package/usr/share/nautilus-python/extensions/proziphl-nautilus.py"
 install -Dm755 packaging/thunar/proziphl.tap "$package/usr/libexec/thunar-archive-plugin/proziphl.tap"
 python3 packaging/notices.py "$target" "$package/usr/share/doc/proziphl/licenses"

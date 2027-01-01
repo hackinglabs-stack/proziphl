@@ -51,6 +51,10 @@ LABELS = {
             "New archive with ProZipHL",
             "Create a ZIP or 7Z archive with the selected items",
         ),
+        "compress-zip": (
+            "Compress to ZIP (ProZipHL)",
+            "Create a ZIP archive of the selected items in this folder",
+        ),
     },
     "it": {
         "extract-here": (
@@ -61,6 +65,10 @@ LABELS = {
         "compress": (
             "Nuovo archivio con ProZipHL",
             "Crea un archivio ZIP o 7Z con gli elementi selezionati",
+        ),
+        "compress-zip": (
+            "Comprimi in ZIP (ProZipHL)",
+            "Crea un archivio ZIP degli elementi selezionati in questa cartella",
         ),
     },
 }
@@ -106,6 +114,7 @@ def actions(files):
         entries.append(("extract-here", ["proziphl", "--extract-here", paths[0]]))
         entries.append(("extract-to", ["proziphl", "--extract-to", paths[0]]))
     entries.append(("compress", ["proziphl", "--compress", *paths]))
+    entries.append(("compress-zip", ["proziphl", "--compress-zip", *paths]))
     return entries
 
 

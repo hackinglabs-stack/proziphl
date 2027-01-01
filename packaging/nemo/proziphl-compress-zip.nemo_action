@@ -1,0 +1,15 @@
+# Nemo (Cinnamon, Linux Mint) action: make a ZIP archive of the selected
+# files and folders at once, next to them, without replacing any file.
+# Installed by the Linux packages into /usr/share/nemo/actions/.
+[Nemo Action]
+Name=Compress to ZIP (ProZipHL)
+Name[it]=Comprimi in ZIP (ProZipHL)
+Comment=Create a ZIP archive of the selected items in this folder
+Comment[it]=Crea un archivio ZIP degli elementi selezionati in questa cartella
+Icon-Name=proziphl
+Exec=proziphl --compress-zip %F
+Selection=notnone
+Extensions=any;
+UriScheme=file
+Quote=double
+Dependencies=proziphl;

@@ -107,6 +107,9 @@ fn window_icon() -> Result<egui::IconData, image::ImageError> {
 ///   the folder the archive was dropped on);
 /// - `proziphl --compress PATH...` starts a new archive with these files and
 ///   folders (the Windows "Send to" entry passes every selected item);
+/// - `proziphl --compress-zip PATH...` creates a ZIP archive with them at
+///   once, next to the first item, under a name that is not taken yet, and
+///   shows it ("Compress to ZIP" in the file managers and in "Send to");
 /// - `--screenshot PNG` saves a picture of the window and closes it (used by
 ///   the automated smoke tests); `--` ends the options.
 #[derive(Debug, PartialEq, Eq)]
@@ -116,7 +119,12 @@ struct CommandLine {
 }
 
 /// The options that choose what the window does; at most one is allowed.
-const ACTIONS: [&str; 3] = ["--extract-here", "--extract-to", "--compress"];
+const ACTIONS: [&str; 4] = [
+    "--extract-here",
+    "--extract-to",
+    "--compress",
+    "--compress-zip",
+];
 
 fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<CommandLine, String> {
     let mut args = args.into_iter();
@@ -176,9 +184,10 @@ fn parse_args(args: impl IntoIterator<Item = OsString>) -> Result<CommandLine, S
         _ if destination.is_some() => {
             return Err("--destination si usa solo con --extract-here o --extract-to.".to_owned());
         }
-        Some(_) if paths.is_empty() => {
-            return Err("--compress richiede almeno un file o una cartella.".to_owned());
+        Some(name) if paths.is_empty() => {
+            return Err(format!("{name} richiede almeno un file o una cartella."));
         }
+        Some("--compress-zip") => Launch::CompressZip(paths),
         Some(_) => Launch::Compress(paths),
         // Extra paths are ignored, as before: only one archive is opened.
         None => paths.into_iter().next().map_or(Launch::Home, Launch::Open),
@@ -295,6 +304,10 @@ mod tests {
             Launch::Compress(vec!["uno.txt".into(), "Cartella".into(), "due.pdf".into()])
         );
         assert_eq!(
+            launch(&["--compress-zip", "Foto 2026", "--", "--note.txt"]),
+            Launch::CompressZip(vec!["Foto 2026".into(), "--note.txt".into()])
+        );
+        assert_eq!(
             launch(&["--", "--compress"]),
             Launch::Open("--compress".into())
         );
@@ -329,6 +342,9 @@ mod tests {
             &["--extract-here", "a.zip", "b.zip"],
             &["--compress"],
             &["--compress", "--extract-here", "a.zip"],
+            &["--compress-zip"],
+            &["--compress-zip", "a.txt", "--compress", "b.txt"],
+            &["--compress-zip", "a.txt", "--destination", "/tmp"],
             &["--extract-to"],
             &["--extract-to", "a.zip", "b.zip"],
             &["--extract-here", "--extract-to", "a.zip"],
@@ -370,6 +386,9 @@ mod tests {
             }
             "nemo/proziphl-compress.nemo_action" => {
                 include_str!("../packaging/nemo/proziphl-compress.nemo_action")
+            }
+            "nemo/proziphl-compress-zip.nemo_action" => {
+                include_str!("../packaging/nemo/proziphl-compress-zip.nemo_action")
             }
             _ => panic!("unknown file {file}"),
         };
@@ -444,12 +463,20 @@ mod tests {
         assert_eq!(key(&compress, "Type"), "Service");
         assert_eq!(key(&compress, "X-KDE-Protocols"), "file");
         assert_eq!(key(&compress, "MimeType"), "all/all;");
-        assert_eq!(key(&compress, "Actions"), "compress;");
+        assert_eq!(key(&compress, "Actions"), "compress;compressZip;");
         let action = desktop_group("kde/proziphl-compress.desktop", "Desktop Action compress");
         let selection = ["/home/anna/Documenti/uno.txt", "/home/anna/Foto 2026"];
         assert_eq!(
             exec_launch(key(&action, "Exec"), &selection),
             Launch::Compress(selection.iter().map(PathBuf::from).collect())
+        );
+        let action = desktop_group(
+            "kde/proziphl-compress.desktop",
+            "Desktop Action compressZip",
+        );
+        assert_eq!(
+            exec_launch(key(&action, "Exec"), &selection),
+            Launch::CompressZip(selection.iter().map(PathBuf::from).collect())
         );
 
         // Every action shows the program's name and icon, in English and
@@ -458,6 +485,10 @@ mod tests {
             ("kde/proziphl-extract.desktop", "Desktop Action extractHere"),
             ("kde/proziphl-extract.desktop", "Desktop Action extractTo"),
             ("kde/proziphl-compress.desktop", "Desktop Action compress"),
+            (
+                "kde/proziphl-compress.desktop",
+                "Desktop Action compressZip",
+            ),
         ] {
             let action = desktop_group(file, group);
             assert!(key(&action, "Name").contains("ProZipHL"), "{group}");
@@ -555,19 +586,32 @@ mod tests {
             assert_eq!(nemo_launch(exec, &[odd], true), expected(odd.into()));
         }
 
-        let action = desktop_group("nemo/proziphl-compress.nemo_action", "Nemo Action");
-        assert_eq!(key(&action, "Selection"), "notnone");
-        assert_eq!(key(&action, "Extensions"), "any;");
         let selection = ["/home/anna/Documenti/uno.txt", "/home/anna/Foto 2026", odd];
-        assert_eq!(
-            nemo_launch(key(&action, "Exec"), &selection, true),
-            Launch::Compress(selection.iter().map(PathBuf::from).collect())
-        );
+        for (file, expected) in [
+            (
+                "nemo/proziphl-compress.nemo_action",
+                Launch::Compress as fn(Vec<PathBuf>) -> Launch,
+            ),
+            (
+                "nemo/proziphl-compress-zip.nemo_action",
+                Launch::CompressZip,
+            ),
+        ] {
+            let action = desktop_group(file, "Nemo Action");
+            assert_eq!(key(&action, "Selection"), "notnone", "{file}");
+            assert_eq!(key(&action, "Extensions"), "any;", "{file}");
+            assert_eq!(
+                nemo_launch(key(&action, "Exec"), &selection, true),
+                expected(selection.iter().map(PathBuf::from).collect()),
+                "{file}"
+            );
+        }
 
         for file in [
             "nemo/proziphl-extract-here.nemo_action",
             "nemo/proziphl-extract-to.nemo_action",
             "nemo/proziphl-compress.nemo_action",
+            "nemo/proziphl-compress-zip.nemo_action",
         ] {
             let action = desktop_group(file, "Nemo Action");
             assert!(key(&action, "Name").contains("ProZipHL"), "{file}");
