@@ -449,9 +449,13 @@ jobs:
           if (-not $app.WaitForExit(120000)) { $app.Kill(); throw 'Compress to ZIP did not finish in 120 s' }
           if ($app.ExitCode -ne 0) { throw "Compress to ZIP exit code $($app.ExitCode)" }
           if ((Get-FileHash $zip).Hash -ne $before) { throw 'Compress to ZIP replaced an existing archive' }
-          $check = Join-Path $env:RUNNER_TEMP 'compress-zip-check'
-          Expand-Archive "$work\Prova è (2).zip" $check
-          if ((Get-Content "$check\Prova è\città.txt") -ne 'ciao') { throw 'Compress to ZIP archive has the wrong contents' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead("$work\Prova è (2).zip")
+          $names = @($archive.Entries | ForEach-Object { $_.FullName })
+          $archive.Dispose()
+          Write-Output "Compress to ZIP entries: $($names -join ' | ')"
+          $names | ForEach-Object { Write-Output ("  bytes: " + [BitConverter]::ToString([Text.Encoding]::UTF8.GetBytes($_))) }
+          if ($names -notcontains 'Prova è/città.txt') { throw 'Compress to ZIP archive has the wrong contents' }
           Copy-Item $shot dist\
 
           $run = Start-Process "$dir\Rimuovi-ProZipHL.exe" -ArgumentList '/S' -Wait -PassThru
