@@ -58,6 +58,9 @@ cross-platform support and safety.
    as a nautilus-python extension, tried in Nautilus 49 in a container.
    Thunar (Xfce) uses ProZipHL through thunar-archive-plugin when ProZipHL is
    the default archive application, tried in Thunar 4.20 in a container.
+   A one-click *Compress to ZIP* entry (`--compress-zip`) is in Dolphin,
+   Nemo, Nautilus and the Windows *Send to* menu (Thunar's plug-in offers
+   only its own *Create Archive…*).
    Still to do: a check on real desktops.
 
 ## Later (1.1+)

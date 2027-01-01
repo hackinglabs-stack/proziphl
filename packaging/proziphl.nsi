@@ -83,6 +83,8 @@ LangString VerbExtractTo ${LANG_ITALIAN} "Estrai in... (ProZipHL)"
 LangString VerbExtractTo ${LANG_ENGLISH} "Extract to... (ProZipHL)"
 LangString SendToName ${LANG_ITALIAN} "Nuovo archivio con ProZipHL"
 LangString SendToName ${LANG_ENGLISH} "New archive with ProZipHL"
+LangString SendToZipName ${LANG_ITALIAN} "Comprimi in ZIP (ProZipHL)"
+LangString SendToZipName ${LANG_ENGLISH} "Compress to ZIP (ProZipHL)"
 
 ; Shell integration. Nothing here changes the default program of any file
 ; type: Windows 10/11 leave that choice to the user. "Open with" lists every
@@ -186,6 +188,8 @@ LangString SendToName ${LANG_ENGLISH} "New archive with ProZipHL"
   ; Both languages: an update may switch the installer language.
   Delete "$SENDTO\Nuovo archivio con ProZipHL.lnk"
   Delete "$SENDTO\New archive with ProZipHL.lnk"
+  Delete "$SENDTO\Comprimi in ZIP (ProZipHL).lnk"
+  Delete "$SENDTO\Compress to ZIP (ProZipHL).lnk"
 !macroend
 
 ; Tells File Explorer that file associations changed (SHCNE_ASSOCCHANGED).
@@ -278,10 +282,13 @@ Section "$(SectionShell)" SecShell
   SetShellVarContext current
   SetRegView 64
   !insertmacro CONTEXT_MENU_EXTENSIONS ADD_CONTEXT_MENU
-  ; "Send to" passes every selected file and folder to one ProZipHL window.
+  ; "Send to" passes every selected file and folder to one ProZipHL window:
+  ; "New archive" opens the new-archive page with them, "Compress to ZIP"
+  ; makes a ZIP of them at once, next to them, without replacing any file.
   ; CreateShortcut does not create the folder, which a new profile may lack.
   CreateDirectory "$SENDTO"
   CreateShortcut "$SENDTO\$(SendToName).lnk" "$INSTDIR\ProZipHL.exe" "--compress" "$INSTDIR\ProZipHL.exe" 0
+  CreateShortcut "$SENDTO\$(SendToZipName).lnk" "$INSTDIR\ProZipHL.exe" "--compress-zip" "$INSTDIR\ProZipHL.exe" 0
 SectionEnd
 
 ; Optional and unchecked by default.

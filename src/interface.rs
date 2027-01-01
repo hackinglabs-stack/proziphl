@@ -42,6 +42,9 @@ pub enum Launch {
     },
     /// Start a new archive with these files and folders.
     Compress(Vec<PathBuf>),
+    /// Create a ZIP archive with these files and folders at once, next to
+    /// the first one (see `archive::zip_next_to`), then show it.
+    CompressZip(Vec<PathBuf>),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -94,6 +97,11 @@ enum Job {
         destination: PathBuf,
         format: Format,
         level: u8,
+        password: String,
+    },
+    /// "Compress to ZIP": the archive's name is chosen when the job runs.
+    CompressZip {
+        paths: Vec<PathBuf>,
         password: String,
     },
     Verify {
@@ -154,6 +162,19 @@ impl Job {
             } => {
                 archive::create(paths, destination, *format, *level, password)?;
                 Self::open(destination, password, Some("Archivio creato.".to_owned()))
+            }
+            Self::CompressZip { paths, password } => {
+                let destination = archive::zip_next_to(paths)?;
+                archive::create(
+                    paths,
+                    &destination,
+                    Format::Zip,
+                    archive::DEFAULT_LEVEL,
+                    password,
+                )?;
+                let name = destination.file_name().unwrap_or_default();
+                let message = format!("Archivio «{}» creato.", name.to_string_lossy());
+                Self::open(&destination, password, Some(message))
             }
             Self::Verify { path, password } => {
                 let count = archive::verify(path, password)?;
@@ -233,7 +254,7 @@ impl Job {
     fn progress_text(&self) -> &'static str {
         match self {
             Self::Open { .. } => "Apertura dell’archivio",
-            Self::Create { .. } => "Creazione dell’archivio",
+            Self::Create { .. } | Self::CompressZip { .. } => "Creazione dell’archivio",
             Self::Verify { .. } => "Verifica dell’archivio",
             Self::Extract { .. } | Self::ExtractHere { .. } => "Estrazione dei file",
             Self::Preview { .. } => "Preparazione dell’anteprima",
@@ -245,6 +266,7 @@ impl Job {
         match self {
             Self::Open { password, .. }
             | Self::Create { password, .. }
+            | Self::CompressZip { password, .. }
             | Self::Verify { password, .. }
             | Self::Extract { password, .. }
             | Self::ExtractHere { password, .. }
@@ -404,7 +426,7 @@ impl ProZip {
                             && error.to_string().to_lowercase().contains("password") =>
                     {
                         let mut job = job;
-                        if !matches!(job, Job::Create { .. }) {
+                        if !matches!(job, Job::Create { .. } | Job::CompressZip { .. }) {
                             let retry = !job.password().is_empty();
                             self.dialog = Some(Dialog::Password {
                                 job,
@@ -634,6 +656,14 @@ impl ProZip {
                     self.page = Page::Create;
                     self.add_to_draft(paths);
                 }
+                Launch::CompressZip(paths) => self.start(
+                    ctx,
+                    Job::CompressZip {
+                        paths,
+                        password: String::new(),
+                    },
+                    false,
+                ),
             }
             return;
         }
@@ -1784,6 +1814,47 @@ mod tests {
             .collect();
         names.sort();
         assert_eq!(names, ["Foto 2026", "Prova è", "Prova è.zip", "città.txt"]);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn compress_zip_creates_the_archive_next_to_the_selection_and_shows_it() {
+        let dir = scratch("compress-zip");
+        let folder = dir.join("Foto 2026");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("città.txt"), "ciao").unwrap();
+        // An existing archive with the same name is left alone.
+        std::fs::write(dir.join("Foto 2026.zip"), "vecchio").unwrap();
+        let app = launch(Launch::CompressZip(vec![folder]));
+        let created = dir.join("Foto 2026 (2).zip");
+        assert!(matches!(&app.notice, Some((text, false)) if text.contains("Foto 2026 (2).zip")));
+        assert!(app.page == Page::Archive);
+        assert_eq!(
+            app.opened.as_ref().map(|opened| &opened.path),
+            Some(&created)
+        );
+        let names: Vec<_> = app
+            .opened
+            .as_ref()
+            .unwrap()
+            .listing
+            .items
+            .iter()
+            .map(|item| item.name.clone())
+            .collect();
+        assert!(
+            names.contains(&"Foto 2026/città.txt".to_owned()),
+            "{names:?}"
+        );
+        assert_eq!(
+            std::fs::read(dir.join("Foto 2026.zip")).unwrap(),
+            b"vecchio"
+        );
+
+        // A selection that cannot be read: an error, and nothing is created.
+        let app = launch(Launch::CompressZip(vec![dir.join("manca.txt")]));
+        assert!(matches!(&app.notice, Some((_, true))));
+        assert!(!dir.join("manca.zip").exists());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

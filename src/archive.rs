@@ -561,6 +561,22 @@ impl Writer {
                     level.as_ptr(),
                 ),
             )?;
+            if format == Format::Zip {
+                // Store entry names as UTF-8 and set the ZIP "names are
+                // UTF-8" flag. Without this libarchive writes names in the
+                // current locale's charset, which on Windows is the ANSI
+                // code page, so other programs showed accented names
+                // garbled.
+                check(
+                    a,
+                    lib::archive_write_set_format_option(
+                        a,
+                        module.as_ptr(),
+                        c"hdrcharset".as_ptr(),
+                        c"UTF-8".as_ptr(),
+                    ),
+                )?;
+            }
             if !password.is_empty() {
                 check(
                     a,
@@ -1053,6 +1069,56 @@ pub fn create(
     })
 }
 
+/// The file that "Compress to ZIP" creates for these files and folders: in
+/// the folder of the first item, named after that item when there is only
+/// one (a file without its extension, or a folder), otherwise after the
+/// folder that contains it, with " (2)", " (3)"... added when the name is
+/// taken, so that no existing file (or link) is ever replaced.
+pub fn zip_next_to(sources: &[PathBuf]) -> Result<PathBuf> {
+    let first = sources
+        .first()
+        .ok_or_else(|| invalid("Aggiungi almeno un file o una cartella."))?;
+    let folder = first
+        .parent()
+        .filter(|path| !path.as_os_str().is_empty())
+        .unwrap_or(Path::new("."))
+        .to_path_buf();
+    let name = |path: &Path| -> Option<std::ffi::OsString> {
+        let name = path.file_name()?;
+        let stem = path.file_stem().filter(|stem| !stem.is_empty());
+        let is_dir = fs::metadata(path).is_ok_and(|meta| meta.is_dir());
+        Some(match stem {
+            Some(stem) if !is_dir => stem.to_owned(),
+            _ => name.to_owned(),
+        })
+    };
+    let base = if sources.len() == 1 {
+        name(first)
+    } else {
+        fs::canonicalize(&folder)
+            .ok()
+            .and_then(|path| path.file_name().map(|name| name.to_owned()))
+    }
+    .filter(|name| !name.is_empty())
+    .unwrap_or_else(|| "Archivio".into());
+    for number in 1..=1000u32 {
+        let mut filename = base.clone();
+        if number > 1 {
+            filename.push(format!(" ({number})"));
+        }
+        filename.push(".zip");
+        let candidate = folder.join(filename);
+        match fs::symlink_metadata(&candidate) {
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(candidate),
+            Err(error) => return Err(error),
+            Ok(_) => {}
+        }
+    }
+    Err(invalid(
+        "Troppi archivi con lo stesso nome in questa cartella.",
+    ))
+}
+
 pub fn edit(
     path: &Path,
     format: Format,
@@ -1419,6 +1485,99 @@ mod tests {
         for name in ["escaped.txt", "escaped2.txt", "escaped3.txt"] {
             assert!(!scratch.0.join(name).exists(), "{name} escaped");
         }
+    }
+
+    /// ZIP names must be UTF-8 with the UTF-8 flag (general-purpose bit 11)
+    /// on every platform, so that other programs read them correctly; on
+    /// Windows libarchive otherwise used the ANSI code page.
+    #[test]
+    fn zip_entry_names_are_utf8_with_the_utf8_flag() {
+        let scratch =
+            std::env::temp_dir().join(format!("proziphl-zip-utf8-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&scratch);
+        fs::create_dir_all(&scratch).unwrap();
+        let input = scratch.join("città è.txt");
+        fs::write(&input, "ciao").unwrap();
+        for password in ["", "prova123"] {
+            let zip = scratch.join(format!("prova-{}.zip", password.len()));
+            create(std::slice::from_ref(&input), &zip, Format::Zip, 5, password).unwrap();
+            let bytes = fs::read(&zip).unwrap();
+            assert_eq!(&bytes[..4], b"PK\x03\x04");
+            let flags = u16::from_le_bytes([bytes[6], bytes[7]]);
+            assert_ne!(flags & 0x0800, 0, "UTF-8 flag missing ({password:?})");
+            let length = usize::from(u16::from_le_bytes([bytes[26], bytes[27]]));
+            assert_eq!(
+                &bytes[30..30 + length],
+                "città è.txt".as_bytes(),
+                "{password:?}"
+            );
+            let listing = list(&zip, "").unwrap();
+            assert_eq!(listing.items[0].name, "città è.txt");
+        }
+        fs::remove_dir_all(&scratch).unwrap();
+    }
+
+    #[test]
+    fn zip_next_to_names_the_archive_and_never_reuses_a_name() {
+        let scratch =
+            std::env::temp_dir().join(format!("proziphl-zip-name-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&scratch);
+        fs::create_dir_all(scratch.join("Foto 2026")).unwrap();
+        let report = scratch.join("relazione è.pdf");
+        fs::write(&report, "pdf").unwrap();
+        let dotted = scratch.join("Foto 2026").join("v1.2 finale");
+        fs::create_dir(&dotted).unwrap();
+        let hidden = scratch.join(".bashrc");
+        fs::write(&hidden, "").unwrap();
+
+        // One file: its name without the extension; one folder: its full
+        // name, dots included.
+        let name = |sources: &[PathBuf]| zip_next_to(sources).unwrap();
+        assert_eq!(
+            name(std::slice::from_ref(&report)),
+            scratch.join("relazione è.zip")
+        );
+        assert_eq!(
+            name(&[scratch.join("Foto 2026")]),
+            scratch.join("Foto 2026.zip")
+        );
+        assert_eq!(
+            name(std::slice::from_ref(&dotted)),
+            scratch.join("Foto 2026").join("v1.2 finale.zip")
+        );
+        assert_eq!(name(&[hidden]), scratch.join(".bashrc.zip"));
+        // Several items: the name of the folder that contains the first.
+        let folder_name = scratch.file_name().unwrap().to_owned();
+        let mut expected = folder_name.clone();
+        expected.push(".zip");
+        assert_eq!(
+            name(&[report.clone(), scratch.join("Foto 2026")]),
+            scratch.join(&expected)
+        );
+        assert!(zip_next_to(&[]).is_err());
+
+        // Taken names (a file, a folder, a dangling link) are skipped.
+        fs::write(scratch.join("relazione è.zip"), "").unwrap();
+        fs::create_dir(scratch.join("relazione è (2).zip")).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink("missing", scratch.join("relazione è (3).zip")).unwrap();
+        let next = name(std::slice::from_ref(&report));
+        #[cfg(unix)]
+        assert_eq!(next, scratch.join("relazione è (4).zip"));
+        #[cfg(not(unix))]
+        assert_eq!(next, scratch.join("relazione è (3).zip"));
+
+        // The archive is created there and holds the selection.
+        create(std::slice::from_ref(&report), &next, Format::Zip, 5, "").unwrap();
+        let listing = list(&next, "").unwrap();
+        let names: Vec<_> = listing
+            .items
+            .iter()
+            .map(|item| item.name.as_str())
+            .collect();
+        assert_eq!(names, ["relazione è.pdf"]);
+        assert_eq!(fs::read(scratch.join("relazione è.zip")).unwrap(), b"");
+        fs::remove_dir_all(&scratch).unwrap();
     }
 
     #[test]

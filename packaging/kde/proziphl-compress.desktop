@@ -1,16 +1,23 @@
 # KDE Dolphin / Konqueror service menu (Plasma 5.24+ and 6): start a new
-# archive with the selected files and folders. Installed by the Linux
-# packages into /usr/share/kio/servicemenus/.
+# archive with the selected files and folders, or make a ZIP of them at
+# once next to them. Installed by the Linux packages into
+# /usr/share/kio/servicemenus/.
 [Desktop Entry]
 Type=Service
 X-KDE-ServiceTypes=KonqPopupMenu/Plugin
 MimeType=all/all;
 X-KDE-Protocols=file
 Icon=proziphl
-Actions=compress;
+Actions=compress;compressZip;
 
 [Desktop Action compress]
 Name=New archive with ProZipHL
 Name[it]=Nuovo archivio con ProZipHL
 Icon=proziphl
 Exec=proziphl --compress %F
+
+[Desktop Action compressZip]
+Name=Compress to ZIP (ProZipHL)
+Name[it]=Comprimi in ZIP (ProZipHL)
+Icon=proziphl
+Exec=proziphl --compress-zip %F

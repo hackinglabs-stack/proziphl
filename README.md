@@ -34,25 +34,30 @@ ProZipHL is an open-source desktop archive manager written in Rust, built on
   extracts into a new folder next to the archive without replacing anything,
   `proziphl --extract-to ARCHIVE` opens it with the extraction window ready
   to choose the folder, `proziphl --compress PATH...` starts a new archive
-  with those items; `--destination DIR` makes the two extraction options use
+  with those items, `proziphl --compress-zip PATH...` makes a ZIP of them at
+  once next to the first item (named after it, or after its folder for
+  several items, with " (2)", " (3)"... added rather than replacing an
+  existing file); `--destination DIR` makes the two extraction options use
   `DIR` instead of the archive's folder. The Windows installer can add *Open with*, context-menu
-  (*Open*, *Extract here*, *Extract to…*) and *Send to* entries, never changing your default programs (tested in CI,
+  (*Open*, *Extract here*, *Extract to…*) and *Send to* (*New archive*,
+  *Compress to ZIP*) entries, never changing your default programs (tested in CI,
   not yet on real Windows 10/11 machines).
 - **KDE Dolphin context menu** (Linux `.deb`, `.rpm` and Arch packages):
   *Actions → Extract here into a new folder (ProZipHL)* and *Extract to…
-  (ProZipHL)* on a single archive, *New archive with ProZipHL* on any
-  selection of files and folders. Tried in Dolphin 22.12 (Plasma 5, Debian 12)
+  (ProZipHL)* on a single archive, *New archive with ProZipHL* and *Compress
+  to ZIP (ProZipHL)* on any selection of files and folders. Tried in Dolphin 22.12 (Plasma 5, Debian 12)
   and in Fedora 43's Dolphin (Plasma 6) on a virtual display; not yet on a
   real KDE desktop.
 - **Nemo context menu** (Cinnamon, Linux Mint; same packages): *Extract here
   into a new folder (ProZipHL)* and *Extract to… (ProZipHL)* on a single
-  archive, *New archive with ProZipHL* on any selection. Tried in Nemo 5.6.4
+  archive, *New archive with ProZipHL* and *Compress to ZIP (ProZipHL)* on
+  any selection. Tried in Nemo 5.6.4
   (Debian 12) and Nemo 6.4.5 (Fedora 43) on a virtual display, including
   names with spaces, accents, quotes and `$`; not yet on a real Cinnamon
   desktop.
 - **GNOME Files (Nautilus) context menu** (same packages; needs the optional
   *nautilus-python* package: `python3-nautilus` on Debian/Ubuntu,
-  `nautilus-python` on Fedora, `python-nautilus` on Arch): the same three
+  `nautilus-python` on Fedora, `python-nautilus` on Arch): the same four
   entries, in English or Italian following the system language. Tried in
   Nautilus 49.6 (Fedora 43) on a virtual display, including a name with
   quotes, `$` and backticks; loaded with the older extension interfaces of

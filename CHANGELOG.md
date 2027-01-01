@@ -6,8 +6,36 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- ZIP archives created or modified on Windows stored entry names in the
+  Windows ANSI code page without the ZIP UTF-8 flag, so other programs (and
+  .NET's `ZipFile`) showed accented names such as `città.txt` garbled;
+  ProZipHL itself read them back correctly, which is why its own tests did
+  not notice. The ZIP writer now always stores UTF-8 names with the UTF-8
+  flag (`hdrcharset=UTF-8`). Found by the new Windows CI check of *Compress
+  to ZIP*; a new test checks the raw name bytes and the flag (it fails only
+  on Windows without the fix, since Linux already used UTF-8). Archives
+  made by version 1.0.1 on Windows keep their old names.
+
 ### Added
 
+- One-click *Compress to ZIP*: the new `--compress-zip PATH...` option
+  creates a ZIP archive of the given files and folders at once, in the folder
+  of the first item, named after it (a file without its extension, or a
+  folder) or, for several items, after that folder; when the name is taken
+  (by a file, a folder or even a dangling link), " (2)", " (3)"... is added,
+  so nothing is ever replaced. The new archive is then shown. Entries added
+  to KDE Dolphin (*Compress to ZIP (ProZipHL)* in the existing service menu),
+  Nemo (a new `proziphl-compress-zip.nemo_action`, installed by the `.deb`,
+  `.rpm` and Arch packages), Nautilus (a fourth extension entry) and the
+  Windows installer (a second *Send to* shortcut, removed on update and
+  uninstall). Tests: naming rules and taken names, the interface job
+  (existing archive left untouched, unreadable selection creates nothing),
+  command line, KDE/Nemo/Nautilus entries; the Windows CI job checks the
+  shortcut and runs `--compress-zip` next to an existing archive. The
+  program itself was run with `--compress-zip` under Xvfb; the new menu
+  entries have not yet been clicked inside Dolphin, Nemo or Nautilus.
 - Thunar (Xfce) support through thunar-archive-plugin: a
   `packaging/thunar/proziphl.tap` wrapper installed by the `.deb` and `.rpm`
   (`/usr/libexec/thunar-archive-plugin/`, plug-in suggested) and the Arch

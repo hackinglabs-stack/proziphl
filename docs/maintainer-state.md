@@ -3,7 +3,7 @@
 Persistent state of the autonomous maintainer runs (read at the start of each
 run, updated with each run's pull request). Newest entries first in each list.
 
-## Current status (2026-12-31)
+## Current status (2027-01-01)
 
 - Version on `main`: 1.0.1. Release `v1.0.1` (2026-12-18): `.deb`, Windows
   installer `ProZipHL-1.0.1-Setup-Windows-x64.exe` and portable ZIP, all built
@@ -108,11 +108,45 @@ run, updated with each run's pull request). Newest entries first in each list.
   plug-in 0.6.0 (fedora:43, Xvfb, real binary): all three menu entries OK;
   the right-button drag menu did not show "Extract here" (not reproduced,
   documented as unverified). Debian path: libexec from Debian 12.
+- Compress to ZIP (run 17): `--compress-zip PATH...` (`Launch::CompressZip`,
+  `Job::CompressZip`, `archive::zip_next_to`: folder of the first item; name
+  = file stem / folder name for one item, parent folder name for several,
+  "Archivio" fallback; " (2)".." (1000)" on taken names, checked with
+  `symlink_metadata`; `create` never overwrites anyway). Entries: KDE
+  `compressZip` action, `packaging/nemo/proziphl-compress-zip.nemo_action`
+  (deb/rpm/Arch), Nautilus `compress-zip` entry, NSIS second Send To
+  shortcut `$(SendToZipName)` (removed in REMOVE_SHELL_INTEGRATION). Windows
+  CI job runs it next to an existing ZIP. Entries not clicked in the real
+  file managers yet (unit tests only); binary run under Xvfb.
 - Extraction has decompression-bomb limits (`archive::Limits`: 1 TiB total,
   10,000:1 ratio after 1 GiB, 1,000,000 entries) and a 256 MiB free-space
   reserve (run 6), not yet adjustable in the UI.
 
 ## Run log
+
+### 2027-01-01 — run 17 (Compress to ZIP)
+
+- CI on `main` (2c15055) green on all 12 jobs. PR #25 (@Anshieee):
+  unchanged, CI run 52061380758 still `action_required`; not merged. No new
+  issues, PRs or comments; nothing from @Pietro00x. Good first issues
+  open: #2, #3, #5, #23 (4).
+- Roadmap: one-click Compress to ZIP (see current status). Local checks
+  (Ubuntu 24.04 container; libarchive-dev reinstalled with apt): fmt,
+  clippy -D warnings, 41 tests (also LC_ALL=C), 6 Python tests; mutation
+  check (`--compress-zip` parsed as `--compress`) fails 3 tests; NSIS
+  script compiled with makensis 3.09 -WX (dummy payload); release binary
+  under Xvfb with LANG=C/LC_ALL=C next to an existing "Foto è.zip": created
+  "Foto è (2).zip" with the folder, old file untouched, screenshot checked;
+  `.deb` built and contents checked.
+- Bug found by the new Windows CI step: ZIP names written on Windows were
+  in the ANSI code page without the UTF-8 flag (entries read back as
+  "Prova \ufffd/citt\ufffd.txt" by .NET). Fixed in the same PR with the zip
+  format option `hdrcharset=UTF-8`; test
+  `zip_entry_names_are_utf8_with_the_utf8_flag` (passes on Linux with or
+  without the fix; the Windows CI `cargo test` is the real regression
+  check). cargo-deny not run locally
+  (dependencies unchanged; CI runs it). Xvfb needed libxkbcommon-x11-0 and
+  Mesa from apt.
 
 ### 2026-12-31 — run 16 (Thunar, --destination)
 
@@ -411,8 +445,9 @@ run, updated with each run's pull request). Newest entries first in each list.
    Explorer entries); then publish the Windows files with a release.
    "Extract to..." done (run 12). Possible next: "Compress to ZIP/7Z here"
    one-click entries. Linux: Dolphin done (run 13), Nemo done (run 14),
-   Nautilus done (run 15), Thunar done (run 16). Next: one-click
-   "Compress to ZIP here", or decompression-limit settings in the UI.
+   Nautilus done (run 15), Thunar done (run 16), Compress to ZIP done
+   (run 17; click-test the new entries in Dolphin/Nemo/Nautilus containers
+   if useful). Next: decompression-limit settings in the UI.
 2. Decompression limits: UI settings (free-space reserve done in run 6).
 3. Format tests: single streams, ISO, CPIO, AR, hostile TAR done (run 10).
    Left: TAR family (#5, good first issue), LZ4, CAB, LZH, RAR fixture.

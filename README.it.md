@@ -34,29 +34,35 @@ ProZipHL è un gestore di archivi desktop open source scritto in Rust, basato su
   ARCHIVIO` estrae in una nuova cartella accanto all'archivio senza sostituire
   nulla, `proziphl --extract-to ARCHIVIO` lo apre con la finestra di
   estrazione pronta per scegliere la cartella, `proziphl --compress
-  PERCORSI...` avvia un nuovo archivio con quegli elementi; `--destination
+  PERCORSI...` avvia un nuovo archivio con quegli elementi, `proziphl
+  --compress-zip PERCORSI...` ne crea subito uno ZIP accanto al primo
+  elemento (con il suo nome, o con quello della sua cartella se gli elementi
+  sono più di uno, aggiungendo " (2)", " (3)"... invece di sostituire un file
+  esistente); `--destination
   CARTELLA` fa usare alle due opzioni di estrazione `CARTELLA` al posto della
   cartella dell'archivio. L'installer per
   Windows può aggiungere le voci *Apri con*, del menu contestuale (*Apri*,
-  *Estrai qui*, *Estrai in…*) e di *Invia a*, senza mai cambiare i
+  *Estrai qui*, *Estrai in…*) e di *Invia a* (*Nuovo archivio*, *Comprimi in
+  ZIP*), senza mai cambiare i
   programmi predefiniti (testato nella CI, non ancora su macchine reali
   Windows 10/11).
 - **Menu contestuale di Dolphin (KDE)** (pacchetti Linux `.deb`, `.rpm` e
   Arch): *Azioni → Estrai qui in una nuova cartella (ProZipHL)* ed *Estrai
-  in… (ProZipHL)* su un singolo archivio, *Nuovo archivio con ProZipHL* su
-  qualsiasi selezione di file e cartelle. Provato in Dolphin 22.12 (Plasma 5,
+  in… (ProZipHL)* su un singolo archivio, *Nuovo archivio con ProZipHL* e
+  *Comprimi in ZIP (ProZipHL)* su qualsiasi selezione di file e cartelle. Provato in Dolphin 22.12 (Plasma 5,
   Debian 12) e nel Dolphin di Fedora 43 (Plasma 6) su un display virtuale;
   non ancora su un desktop KDE reale.
 - **Menu contestuale di Nemo** (Cinnamon, Linux Mint; stessi pacchetti):
   *Estrai qui in una nuova cartella (ProZipHL)* ed *Estrai in… (ProZipHL)* su
-  un singolo archivio, *Nuovo archivio con ProZipHL* su qualsiasi selezione.
+  un singolo archivio, *Nuovo archivio con ProZipHL* e *Comprimi in ZIP
+  (ProZipHL)* su qualsiasi selezione.
   Provato in Nemo 5.6.4 (Debian 12) e Nemo 6.4.5 (Fedora 43) su un display
   virtuale, anche con nomi contenenti spazi, accenti, virgolette e `$`; non
   ancora su un desktop Cinnamon reale.
 - **Menu contestuale di File di GNOME (Nautilus)** (stessi pacchetti; serve
   il pacchetto facoltativo *nautilus-python*: `python3-nautilus` su
   Debian/Ubuntu, `nautilus-python` su Fedora, `python-nautilus` su Arch): le
-  stesse tre voci, in italiano o in inglese secondo la lingua del sistema.
+  stesse quattro voci, in italiano o in inglese secondo la lingua del sistema.
   Provato in Nautilus 49.6 (Fedora 43) su un display virtuale, anche con un
   nome contenente virgolette, `$` e apici inversi; caricato con le interfacce
   per estensioni più vecchie di Nautilus 42 (Ubuntu 22.04) e 43 (Debian 12)

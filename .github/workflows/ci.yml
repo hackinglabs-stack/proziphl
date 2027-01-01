@@ -104,6 +104,7 @@ jobs:
           test -f /usr/share/nemo/actions/proziphl-extract-here.nemo_action
           test -f /usr/share/nemo/actions/proziphl-extract-to.nemo_action
           test -f /usr/share/nemo/actions/proziphl-compress.nemo_action
+          test -f /usr/share/nemo/actions/proziphl-compress-zip.nemo_action
           test -f /usr/share/nautilus-python/extensions/proziphl-nautilus.py
           test -x /usr/libexec/thunar-archive-plugin/proziphl.tap
           if ldd /usr/bin/proziphl | grep 'not found'; then exit 1; fi
@@ -111,6 +112,7 @@ jobs:
           test ! -e /usr/bin/proziphl
           test ! -e /usr/share/kio/servicemenus/proziphl-extract.desktop
           test ! -e /usr/share/nemo/actions/proziphl-compress.nemo_action
+          test ! -e /usr/share/nemo/actions/proziphl-compress-zip.nemo_action
           test ! -e /usr/share/nautilus-python/extensions/proziphl-nautilus.py
           test ! -e /usr/libexec/thunar-archive-plugin/proziphl.tap
       - uses: actions/upload-artifact@v4
@@ -352,6 +354,9 @@ jobs:
           $sendtoNames = foreach ($name in 'Nuovo archivio con ProZipHL.lnk', 'New archive with ProZipHL.lnk') {
             Join-Path ([Environment]::GetFolderPath('SendTo')) $name
           }
+          $sendtoZipNames = foreach ($name in 'Comprimi in ZIP (ProZipHL).lnk', 'Compress to ZIP (ProZipHL).lnk') {
+            Join-Path ([Environment]::GetFolderPath('SendTo')) $name
+          }
           # Another program's "Open with" entry, which ProZipHL must keep.
           New-Item "$classes\.zip\OpenWithProgids" -Force | Out-Null
           New-ItemProperty "$classes\.zip\OpenWithProgids" -Name 'Other.Program' -Value '' -Force | Out-Null
@@ -392,6 +397,12 @@ jobs:
           if ($link.TargetPath -ne "$dir\ProZipHL.exe" -or $link.Arguments -ne '--compress') {
             throw "Wrong Send to shortcut: $($link.TargetPath) $($link.Arguments)"
           }
+          $sendtoZip = @($sendtoZipNames | Where-Object { Test-Path $_ })
+          if ($sendtoZip.Count -ne 1) { throw "Expected one Compress to ZIP shortcut, found $($sendtoZip.Count)" }
+          $link = (New-Object -ComObject WScript.Shell).CreateShortcut($sendtoZip[0])
+          if ($link.TargetPath -ne "$dir\ProZipHL.exe" -or $link.Arguments -ne '--compress-zip') {
+            throw "Wrong Compress to ZIP shortcut: $($link.TargetPath) $($link.Arguments)"
+          }
 
           # Start the installed program and draw one frame. The runner has no
           # GPU, so a copy of the installation uses Mesa's software OpenGL.
@@ -429,13 +440,30 @@ jobs:
           if ($app.ExitCode -ne 0) { throw "Extract here exit code $($app.ExitCode)" }
           if ((Get-Content "$work\Prova è\città.txt") -ne 'ciao') { throw 'Extract here did not extract the file' }
           Copy-Item $shot dist\
+          # "Compress to ZIP", as "Send to" runs it: the extracted folder
+          # becomes "Prova è (2).zip", because "Prova è.zip" already exists
+          # and must not be replaced.
+          $before = (Get-FileHash $zip).Hash
+          $shot = Join-Path $env:RUNNER_TEMP 'proziphl-compress-zip.png'
+          $app = Start-Process "$gui\ProZipHL.exe" -ArgumentList '--compress-zip', "`"$work\Prova è`"", '--screenshot', "`"$shot`"" -PassThru
+          if (-not $app.WaitForExit(120000)) { $app.Kill(); throw 'Compress to ZIP did not finish in 120 s' }
+          if ($app.ExitCode -ne 0) { throw "Compress to ZIP exit code $($app.ExitCode)" }
+          if ((Get-FileHash $zip).Hash -ne $before) { throw 'Compress to ZIP replaced an existing archive' }
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $archive = [System.IO.Compression.ZipFile]::OpenRead("$work\Prova è (2).zip")
+          $names = @($archive.Entries | ForEach-Object { $_.FullName })
+          $archive.Dispose()
+          Write-Output "Compress to ZIP entries: $($names -join ' | ')"
+          $names | ForEach-Object { Write-Output ("  bytes: " + [BitConverter]::ToString([Text.Encoding]::UTF8.GetBytes($_))) }
+          if ($names -notcontains 'Prova è/città.txt') { throw 'Compress to ZIP archive has the wrong contents' }
+          Copy-Item $shot dist\
 
           $run = Start-Process "$dir\Rimuovi-ProZipHL.exe" -ArgumentList '/S' -Wait -PassThru
           if ($run.ExitCode -ne 0) { throw "Uninstaller exit code $($run.ExitCode)" }
           # The uninstaller restarts itself from a temporary copy: wait for it.
           for ($i = 0; $i -lt 60 -and (Test-Path $dir); $i++) { Start-Sleep -Seconds 1 }
           foreach ($path in @($dir, $menu, $key, $progid, $application, "$verbs\ProZipHL.Open",
-                              "$verbs\ProZipHL.ExtractHere", "$verbs\ProZipHL.ExtractTo") + $sendtoNames) {
+                              "$verbs\ProZipHL.ExtractHere", "$verbs\ProZipHL.ExtractTo") + $sendtoNames + $sendtoZipNames) {
             if (Test-Path $path) { throw "Left behind after uninstall: $path" }
           }
           $owp = Get-ItemProperty "$classes\.zip\OpenWithProgids"

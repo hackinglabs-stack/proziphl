@@ -72,7 +72,7 @@ The installer writes only:
   never the whole machine): the `ProZipHL.Archive` type and the
   `Applications\ProZipHL.exe` entry, a `ProZipHL.Archive` value in each
   archive extension's `OpenWithProgids` list, the context-menu entries under
-  `SystemFileAssociations\.<extension>\shell`, and the *Send to* shortcut.
+  `SystemFileAssociations\.<extension>\shell`, and the two *Send to* shortcuts.
 
 It does not install services, scheduled tasks or update checks, and it
 **never changes the default program** of a file type: Windows 10 and 11 leave
@@ -87,6 +87,7 @@ app** → ProZipHL → **Always**).
 | Same | **Extract here into a new folder (ProZipHL)** | Extracts everything into a new folder named after the archive, next to it, with the same protections as the normal extraction (no writes outside that folder, decompression-bomb limits) and **without replacing** files that already exist there; then shows the archive. If the archive is password-protected, ProZipHL asks for the password. |
 | Same | **Extract to... (ProZipHL)** | Opens the archive with the extraction window already shown: choose the destination folder, whether to create a subfolder named after the archive, whether to keep the folder structure and what to do with files that already exist (*Skip* is the default). Nothing is written until you press **Estrai** (*Extract*). |
 | Right-click files or folders → **Send to** | **New archive with ProZipHL** | Opens ProZipHL on *New archive* with every selected item already added. |
+| Right-click files or folders → **Send to** | **Compress to ZIP (ProZipHL)** | Creates a ZIP of every selected item at once, next to them (named after the item, or after the folder for several items; " (2)", " (3)"... is added instead of replacing an existing file), then shows it. |
 | **Open with** list of every extension ProZipHL opens | **ProZipHL** | Lets you choose ProZipHL for that file type. |
 
 On Windows 11 the context-menu entries are in the classic menu: right-click,
