@@ -561,6 +561,22 @@ impl Writer {
                     level.as_ptr(),
                 ),
             )?;
+            if format == Format::Zip {
+                // Store entry names as UTF-8 and set the ZIP "names are
+                // UTF-8" flag. Without this libarchive writes names in the
+                // current locale's charset, which on Windows is the ANSI
+                // code page, so other programs showed accented names
+                // garbled.
+                check(
+                    a,
+                    lib::archive_write_set_format_option(
+                        a,
+                        module.as_ptr(),
+                        c"hdrcharset".as_ptr(),
+                        c"UTF-8".as_ptr(),
+                    ),
+                )?;
+            }
             if !password.is_empty() {
                 check(
                     a,
@@ -1469,6 +1485,36 @@ mod tests {
         for name in ["escaped.txt", "escaped2.txt", "escaped3.txt"] {
             assert!(!scratch.0.join(name).exists(), "{name} escaped");
         }
+    }
+
+    /// ZIP names must be UTF-8 with the UTF-8 flag (general-purpose bit 11)
+    /// on every platform, so that other programs read them correctly; on
+    /// Windows libarchive otherwise used the ANSI code page.
+    #[test]
+    fn zip_entry_names_are_utf8_with_the_utf8_flag() {
+        let scratch =
+            std::env::temp_dir().join(format!("proziphl-zip-utf8-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&scratch);
+        fs::create_dir_all(&scratch).unwrap();
+        let input = scratch.join("città è.txt");
+        fs::write(&input, "ciao").unwrap();
+        for password in ["", "prova123"] {
+            let zip = scratch.join(format!("prova-{}.zip", password.len()));
+            create(std::slice::from_ref(&input), &zip, Format::Zip, 5, password).unwrap();
+            let bytes = fs::read(&zip).unwrap();
+            assert_eq!(&bytes[..4], b"PK\x03\x04");
+            let flags = u16::from_le_bytes([bytes[6], bytes[7]]);
+            assert_ne!(flags & 0x0800, 0, "UTF-8 flag missing ({password:?})");
+            let length = usize::from(u16::from_le_bytes([bytes[26], bytes[27]]));
+            assert_eq!(
+                &bytes[30..30 + length],
+                "città è.txt".as_bytes(),
+                "{password:?}"
+            );
+            let listing = list(&zip, "").unwrap();
+            assert_eq!(listing.items[0].name, "città è.txt");
+        }
+        fs::remove_dir_all(&scratch).unwrap();
     }
 
     #[test]

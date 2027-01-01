@@ -137,7 +137,14 @@ run, updated with each run's pull request). Newest entries first in each list.
   script compiled with makensis 3.09 -WX (dummy payload); release binary
   under Xvfb with LANG=C/LC_ALL=C next to an existing "Foto è.zip": created
   "Foto è (2).zip" with the folder, old file untouched, screenshot checked;
-  `.deb` built and contents checked. cargo-deny not run locally
+  `.deb` built and contents checked.
+- Bug found by the new Windows CI step: ZIP names written on Windows were
+  in the ANSI code page without the UTF-8 flag (entries read back as
+  "Prova \ufffd/citt\ufffd.txt" by .NET). Fixed in the same PR with the zip
+  format option `hdrcharset=UTF-8`; test
+  `zip_entry_names_are_utf8_with_the_utf8_flag` (passes on Linux with or
+  without the fix; the Windows CI `cargo test` is the real regression
+  check). cargo-deny not run locally
   (dependencies unchanged; CI runs it). Xvfb needed libxkbcommon-x11-0 and
   Mesa from apt.
 

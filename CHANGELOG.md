@@ -6,6 +6,18 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- ZIP archives created or modified on Windows stored entry names in the
+  Windows ANSI code page without the ZIP UTF-8 flag, so other programs (and
+  .NET's `ZipFile`) showed accented names such as `città.txt` garbled;
+  ProZipHL itself read them back correctly, which is why its own tests did
+  not notice. The ZIP writer now always stores UTF-8 names with the UTF-8
+  flag (`hdrcharset=UTF-8`). Found by the new Windows CI check of *Compress
+  to ZIP*; a new test checks the raw name bytes and the flag (it fails only
+  on Windows without the fix, since Linux already used UTF-8). Archives
+  made by version 1.0.1 on Windows keep their old names.
+
 ### Added
 
 - One-click *Compress to ZIP*: the new `--compress-zip PATH...` option
