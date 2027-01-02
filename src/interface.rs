@@ -1,5 +1,5 @@
 use crate::ScreenCapture;
-use crate::archive::{self, Conflict, ExtractOptions, Format, Kind, Listing};
+use crate::archive::{self, Conflict, ExtractOptions, Format, Kind, Limits, Listing};
 use crate::design::{
     self, ACCENT, BG, BORDER, ButtonStyle, GREEN, INK, Icon, MUTED, RAIL, RAIL_MUTED, TINT, WHITE,
 };
@@ -335,6 +335,9 @@ pub struct ProZip {
     dialog: Option<Dialog>,
     capture: Option<ScreenCapture>,
     initial: Option<Launch>,
+    /// Safety limits chosen in the extraction window; kept for the rest of
+    /// the session only (nothing is written to disk).
+    limits: Limits,
 }
 
 impl ProZip {
@@ -349,7 +352,15 @@ impl ProZip {
             dialog: None,
             capture,
             initial: Some(initial),
+            limits: Limits::default(),
         }
+    }
+
+    /// The extraction window, with the safety limits chosen earlier in this
+    /// session.
+    fn extraction_dialog(&self, mut options: ExtractOptions) -> Dialog {
+        options.limits = self.limits;
+        Dialog::Extraction(options)
     }
 
     fn start(&mut self, ctx: &Context, job: Job, needs_password: bool) {
@@ -409,9 +420,9 @@ impl ProZip {
                             ..
                         } = &job
                         {
-                            self.dialog = Some(Dialog::Extraction(ExtractOptions::inside(
-                                destination.clone(),
-                            )));
+                            self.dialog = Some(
+                                self.extraction_dialog(ExtractOptions::inside(destination.clone())),
+                            );
                         }
                         if let Some(message) = message {
                             self.notice = Some((message, false));
@@ -438,7 +449,18 @@ impl ProZip {
                             self.notice = Some((error.to_string(), true));
                         }
                     }
-                    Err(error) => self.notice = Some((error.to_string(), true)),
+                    Err(error) => {
+                        let mut message = error.to_string();
+                        if matches!(job, Job::Extract { .. } | Job::ExtractHere { .. })
+                            && matches!(
+                                error.kind(),
+                                io::ErrorKind::QuotaExceeded | io::ErrorKind::StorageFull
+                            )
+                        {
+                            message.push_str(LIMITS_HINT);
+                        }
+                        self.notice = Some((message, true));
+                    }
                 }
             }
             Err(mpsc::TryRecvError::Disconnected) => {
@@ -511,7 +533,8 @@ impl ProZip {
             }
             Action::Extract => {
                 if let Some(opened) = &self.opened {
-                    self.dialog = Some(Dialog::Extraction(ExtractOptions::next_to(&opened.path)));
+                    self.dialog =
+                        Some(self.extraction_dialog(ExtractOptions::next_to(&opened.path)));
                 }
             }
             Action::Verify => {
@@ -1434,6 +1457,7 @@ impl ProZip {
                                 "Sostituisci",
                             );
                         });
+                        limits_editor(ui, &mut options.limits);
                         ui.separator();
                         ui.horizontal(|ui| {
                             close = ui.button("Annulla").clicked();
@@ -1506,35 +1530,42 @@ impl ProZip {
                 }
             });
         if apply {
-            match dialog {
-                Dialog::Extraction(options) => {
-                    if let Some(opened) = &self.opened {
-                        self.start(
-                            ctx,
-                            Job::Extract {
-                                path: opened.path.clone(),
-                                password: opened.password.clone(),
-                                selection: (!opened.selected.is_empty())
-                                    .then(|| opened.selected.clone()),
-                                options,
-                            },
-                            opened.listing.encrypted && opened.password.is_empty(),
-                        );
-                    }
-                }
-                Dialog::Password { mut job, input, .. } => {
-                    *job.password() = input;
-                    self.start(ctx, job, false);
-                }
-                Dialog::Delete => {
-                    if let Some(opened) = &self.opened {
-                        self.edit(ctx, Vec::new(), opened.selected.clone());
-                    }
-                }
-                Dialog::Preview { .. } => {}
-            }
+            self.confirm(ctx, dialog);
         } else if !close && !response.should_close() {
             self.dialog = Some(dialog);
+        }
+    }
+
+    /// Carries out what the user confirmed in `dialog`.
+    fn confirm(&mut self, ctx: &Context, dialog: Dialog) {
+        match dialog {
+            Dialog::Extraction(mut options) => {
+                options.limits = options.limits.bounded();
+                self.limits = options.limits;
+                if let Some(opened) = &self.opened {
+                    self.start(
+                        ctx,
+                        Job::Extract {
+                            path: opened.path.clone(),
+                            password: opened.password.clone(),
+                            selection: (!opened.selected.is_empty())
+                                .then(|| opened.selected.clone()),
+                            options,
+                        },
+                        opened.listing.encrypted && opened.password.is_empty(),
+                    );
+                }
+            }
+            Dialog::Password { mut job, input, .. } => {
+                *job.password() = input;
+                self.start(ctx, job, false);
+            }
+            Dialog::Delete => {
+                if let Some(opened) = &self.opened {
+                    self.edit(ctx, Vec::new(), opened.selected.clone());
+                }
+            }
+            Dialog::Preview { .. } => {}
         }
     }
 
@@ -1671,6 +1702,79 @@ impl Opened {
     }
 }
 
+const LIMITS_HINT: &str = " Se l'archivio è affidabile, puoi cambiare i limiti in «Limiti di sicurezza», \
+     nella finestra Estrai.";
+
+/// The collapsible "Safety limits" section of the extraction window. Every
+/// field is bounded by the ranges in [`Limits`], so no value turns a
+/// protection off.
+fn limits_editor(ui: &mut Ui, limits: &mut Limits) {
+    egui::CollapsingHeader::new("Limiti di sicurezza")
+        .id_salt("limiti_sicurezza")
+        .show(ui, |ui| {
+            ui.label(
+                RichText::new(
+                    "Proteggono da archivi costruiti per riempire il disco. \
+                     Valgono fino alla chiusura del programma.",
+                )
+                .color(MUTED),
+            );
+            egui::Grid::new("griglia_limiti")
+                .num_columns(2)
+                .spacing([12.0, 6.0])
+                .show(ui, |ui| {
+                    let mut total = limits.total_gib();
+                    ui.label("Dimensione massima estratta");
+                    if ui
+                        .add(
+                            egui::DragValue::new(&mut total)
+                                .range(Limits::TOTAL_GIB)
+                                .suffix(" GiB"),
+                        )
+                        .changed()
+                    {
+                        limits.set_total_gib(total);
+                    }
+                    ui.end_row();
+
+                    ui.label("Rapporto di compressione massimo");
+                    ui.add(
+                        egui::DragValue::new(&mut limits.max_ratio)
+                            .range(Limits::RATIO)
+                            .suffix(":1"),
+                    );
+                    ui.end_row();
+
+                    ui.label("Numero massimo di voci");
+                    ui.add(egui::DragValue::new(&mut limits.max_entries).range(Limits::ENTRIES));
+                    ui.end_row();
+
+                    let mut reserve = limits.reserve_mib();
+                    ui.label("Spazio libero da lasciare");
+                    if ui
+                        .add(
+                            egui::DragValue::new(&mut reserve)
+                                .range(Limits::RESERVE_MIB)
+                                .suffix(" MiB"),
+                        )
+                        .changed()
+                    {
+                        limits.set_reserve_mib(reserve);
+                    }
+                    ui.end_row();
+                });
+            if ui
+                .add_enabled(
+                    *limits != Limits::default(),
+                    egui::Button::new("Ripristina i valori predefiniti"),
+                )
+                .clicked()
+            {
+                *limits = Limits::default();
+            }
+        });
+}
+
 fn name(path: &Path) -> String {
     path.file_name()
         .unwrap_or(path.as_os_str())
@@ -1704,8 +1808,8 @@ fn size_label(bytes: u64) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Dialog, EXTENSIONS, Launch, Page, ProZip};
-    use crate::archive::{self, Format};
+    use super::{Action, Dialog, EXTENSIONS, Launch, Page, ProZip};
+    use crate::archive::{self, Format, Limits};
     use eframe::egui;
     use std::path::{Path, PathBuf};
     use std::time::{Duration, Instant};
@@ -1723,6 +1827,16 @@ mod tests {
             app.poll(&ctx);
         }
         app
+    }
+
+    /// Waits for the background job started by the last action.
+    fn finish(app: &mut ProZip, ctx: &egui::Context) {
+        let deadline = Instant::now() + Duration::from_secs(30);
+        while app.pending.is_some() {
+            assert!(Instant::now() < deadline, "the job did not finish");
+            std::thread::sleep(Duration::from_millis(5));
+            app.poll(ctx);
+        }
     }
 
     fn scratch(name: &str) -> PathBuf {
@@ -1856,6 +1970,97 @@ mod tests {
         assert!(matches!(&app.notice, Some((_, true))));
         assert!(!dir.join("manca.zip").exists());
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn chosen_limits_are_bounded_and_kept_for_the_next_extraction() {
+        let dir = scratch("limits-kept");
+        let zip = sample_zip(&dir);
+        let ctx = egui::Context::default();
+        let mut app = launch(Launch::ExtractTo {
+            archive: zip,
+            destination: None,
+        });
+        let Some(Dialog::Extraction(mut options)) = app.dialog.take() else {
+            panic!("the extraction window is not shown");
+        };
+        assert_eq!(options.limits, Limits::default());
+        options.limits.max_ratio = u64::MAX;
+        options.limits.max_entries = 0;
+        options.limits.set_total_gib(2);
+        options.limits.set_reserve_mib(0);
+        app.confirm(&ctx, Dialog::Extraction(options));
+        finish(&mut app, &ctx);
+        assert!(dir.join("Prova è").join("città.txt").exists());
+        let expected = Limits {
+            max_ratio: *Limits::RATIO.end(),
+            max_entries: *Limits::ENTRIES.start(),
+            max_total_bytes: 2 << 30,
+            min_free_bytes: 0,
+            ..Limits::default()
+        };
+        assert_eq!(app.limits, expected);
+
+        app.action(&ctx, Action::Extract);
+        match &app.dialog {
+            Some(Dialog::Extraction(options)) => assert_eq!(options.limits, expected),
+            _ => panic!("the extraction window is not shown"),
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_limit_stop_explains_where_to_change_the_limits() {
+        let dir = scratch("limits-hint");
+        let zip = sample_zip(&dir);
+        let mut reserve = Limits::default();
+        reserve.set_reserve_mib(*Limits::RESERVE_MIB.end());
+        if archive::available_space(&dir).is_none_or(|free| free >= reserve.min_free_bytes) {
+            // The largest reserve fits on this disk: nothing to stop.
+            std::fs::remove_dir_all(&dir).unwrap();
+            return;
+        }
+        let ctx = egui::Context::default();
+        let mut app = launch(Launch::ExtractTo {
+            archive: zip,
+            destination: None,
+        });
+        let Some(Dialog::Extraction(mut options)) = app.dialog.take() else {
+            panic!("the extraction window is not shown");
+        };
+        options.limits = reserve;
+        app.confirm(&ctx, Dialog::Extraction(options));
+        finish(&mut app, &ctx);
+        let (notice, error) = app.notice.clone().expect("no message shown");
+        assert!(error);
+        assert!(notice.contains("spazio su disco insufficiente"), "{notice}");
+        assert!(notice.contains("«Limiti di sicurezza»"), "{notice}");
+        assert!(!dir.join("Prova è").join("città.txt").exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn the_limits_section_draws_without_changing_the_values() {
+        let ctx = egui::Context::default();
+        let mut limits = Limits {
+            max_ratio: 500,
+            ..Limits::default()
+        };
+        for _ in 0..2 {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let id = ui.make_persistent_id("limiti_sicurezza");
+                    let mut state =
+                        egui::collapsing_header::CollapsingState::load_with_default_open(
+                            ctx, id, false,
+                        );
+                    state.set_open(true);
+                    state.store(ctx);
+                    super::limits_editor(ui, &mut limits);
+                });
+            });
+        }
+        assert_eq!(limits.max_ratio, 500);
     }
 
     #[test]

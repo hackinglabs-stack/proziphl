@@ -105,8 +105,7 @@ CI):
   byte scritti superano di 10.000 volte la dimensione dell'archivio (controllo
   attivo dopo il primo GiB) o se l'archivio contiene più di 1.000.000 di voci.
   Le dimensioni sono contate sui dati realmente decompressi, non su quelle
-  dichiarate nell'archivio. I file completati prima dell'arresto restano.
-  I limiti non sono ancora modificabili dall'interfaccia;
+  dichiarate nell'archivio. I file completati prima dell'arresto restano;
 - **spazio libero su disco**: l'estrazione lascia sempre almeno 256 MiB liberi
   sull'unità di destinazione. Prima di ogni file ProZipHL controlla che la sua
   dimensione dichiarata ci stia e, durante la scrittura, ricontrolla lo spazio
@@ -114,7 +113,18 @@ CI):
   falsificate o altri programmi che riempiono il disco). Se lo spazio finisce
   si ferma con un errore ed elimina il file scritto a metà. Implementato su
   Linux/Unix e Windows; il codice per Windows è compilato e testato solo dalla
-  CI, non ancora su macchine reali Windows 10/11.
+  CI, non ancora su macchine reali Windows 10/11;
+- **limiti modificabili**: la finestra «Estrai» ha una sezione chiusa
+  «Limiti di sicurezza» in cui, per un archivio affidabile, si possono
+  cambiare i quattro valori qui sopra: dimensione massima estratta
+  (1 GiB-64 TiB), rapporto di compressione massimo (100:1-1.000.000:1), numero
+  massimo di voci (1.000-10.000.000) e spazio libero da lasciare
+  (0 MiB-1 TiB). I valori fuori da questi intervalli vengono riportati al loro
+  interno, quindi nessuna scelta disattiva una protezione. I valori restano
+  validi fino alla chiusura del programma e non vengono mai salvati su disco;
+  «Estrai qui» dal file manager usa sempre i valori predefiniti. Quando
+  un'estrazione si ferma per un limite, il messaggio di errore indica dove
+  cambiarlo.
 
 ## Formati supportati
 
