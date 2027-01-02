@@ -31,8 +31,10 @@ cross-platform support and safety.
    be built on Linux and Windows.
 3. **Decompression-bomb limits**: done in the code (total size, compression
    ratio and entry count, with tests), plus a free-disk-space reserve
-   (256 MiB, checked before each file and every 32 MiB written). Still to do:
-   make them adjustable from the interface.
+   (256 MiB, checked before each file and every 32 MiB written). All four
+   values can be changed, within bounded ranges, in the *Safety limits*
+   section of the *Extract* window (kept for the session only). Possible
+   later: save them between sessions (needs a settings file).
 4. **Format tests**: done for single-stream GZ/BZ2/XZ/ZST, ISO 9660, CPIO and
    AR (list, verify, extract) and for hostile TAR archives (extraction
    safety), with fixtures written at run time by libarchive. Still to do:

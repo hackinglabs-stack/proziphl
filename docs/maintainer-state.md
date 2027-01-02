@@ -3,7 +3,7 @@
 Persistent state of the autonomous maintainer runs (read at the start of each
 run, updated with each run's pull request). Newest entries first in each list.
 
-## Current status (2027-01-01)
+## Current status (2027-01-02)
 
 - Version on `main`: 1.0.1. Release `v1.0.1` (2026-12-18): `.deb`, Windows
   installer `ProZipHL-1.0.1-Setup-Windows-x64.exe` and portable ZIP, all built
@@ -120,9 +120,30 @@ run, updated with each run's pull request). Newest entries first in each list.
   file managers yet (unit tests only); binary run under Xvfb.
 - Extraction has decompression-bomb limits (`archive::Limits`: 1 TiB total,
   10,000:1 ratio after 1 GiB, 1,000,000 entries) and a 256 MiB free-space
-  reserve (run 6), not yet adjustable in the UI.
+  reserve (run 6). Run 18 made them adjustable in the UI: collapsed
+  "Limiti di sicurezza" section of the Extract dialog (`limits_editor` in
+  `src/interface.rs`), bounded by `Limits::{TOTAL_GIB, RATIO, ENTRIES,
+  RESERVE_MIB}` and `Limits::bounded()` (ratio grace stays default); values
+  kept in `ProZip::limits` for the session only (no settings file exists
+  yet); CLI "Extract here" keeps the defaults; QuotaExceeded/StorageFull
+  errors of extract jobs get a hint (`LIMITS_HINT`).
 
 ## Run log
+
+### 2027-01-02 — run 18 (safety limits in the Extract dialog)
+
+- CI on `main` (7d728c2) green on all 12 jobs. PR #25 (@Anshieee):
+  unchanged, CI run 52061380758 still `action_required`; not merged. No new
+  issues, PRs or comments; nothing from @Pietro00x. Good first issues
+  open: #2, #3, #5, #23 (4).
+- Roadmap: adjustable decompression limits (see current status). Local
+  checks (Ubuntu 24.04 container; libarchive-dev reinstalled with apt):
+  fmt, clippy -D warnings, 47 tests (also LC_ALL=C); mutation checks
+  (no `bounded()` on confirm; no hint) each make a new test fail; the
+  dialog (debug build) drawn under Xvfb with LANG=C/LC_ALL=C and the section
+  forced open (temporary change, reverted), screenshot checked. cargo-deny
+  not run locally (dependencies unchanged; CI runs it). Windows not built
+  locally (no platform-specific code added; Windows CI runs the tests).
 
 ### 2027-01-01 — run 17 (Compress to ZIP)
 
@@ -447,8 +468,10 @@ run, updated with each run's pull request). Newest entries first in each list.
    one-click entries. Linux: Dolphin done (run 13), Nemo done (run 14),
    Nautilus done (run 15), Thunar done (run 16), Compress to ZIP done
    (run 17; click-test the new entries in Dolphin/Nemo/Nautilus containers
-   if useful). Next: decompression-limit settings in the UI.
-2. Decompression limits: UI settings (free-space reserve done in run 6).
+   if useful).
+2. Decompression limits: adjustable in the Extract dialog (run 18). Possible
+   next: a small settings file to keep them (and other preferences) between
+   sessions; an English UI (i18n) is a larger roadmap item.
 3. Format tests: single streams, ISO, CPIO, AR, hostile TAR done (run 10).
    Left: TAR family (#5, good first issue), LZ4, CAB, LZH, RAR fixture.
 4. Linux packages: all formats exist (deb, RPM run 5, PKGBUILD run 7,

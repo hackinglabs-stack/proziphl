@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use std::ffi::{CStr, CString};
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, Write};
+use std::ops::RangeInclusive;
 use std::path::{Path, PathBuf};
 use std::ptr::{self, NonNull};
 use std::sync::Once;
@@ -144,6 +145,61 @@ impl Default for Limits {
             ratio_grace_bytes: 1 << 30,
             min_free_bytes: DEFAULT_MIN_FREE_BYTES,
         }
+    }
+}
+
+const MIB: u64 = 1 << 20;
+const GIB: u64 = 1 << 30;
+
+impl Limits {
+    /// Values the user may choose for the extracted-size cap, in GiB.
+    /// The upper bound keeps the cap meaningful; it never reaches "no limit".
+    pub const TOTAL_GIB: RangeInclusive<u64> = 1..=64 * 1024;
+    /// Values the user may choose for the compression-ratio cap.
+    pub const RATIO: RangeInclusive<u64> = 100..=1_000_000;
+    /// Values the user may choose for the entry-count cap. The upper bound
+    /// also bounds the memory used by the listing.
+    pub const ENTRIES: RangeInclusive<usize> = 1_000..=10_000_000;
+    /// Values the user may choose for the free-space reserve, in MiB.
+    pub const RESERVE_MIB: RangeInclusive<u64> = 0..=1024 * 1024;
+
+    /// These limits with every user-adjustable value brought inside its
+    /// allowed range, so that no choice made in the interface can turn a
+    /// protection off. `ratio_grace_bytes` is not user-adjustable and keeps
+    /// its default.
+    pub fn bounded(self) -> Self {
+        let clamp = |value: u64, unit: u64, range: &RangeInclusive<u64>| {
+            (value / unit).clamp(*range.start(), *range.end()) * unit
+        };
+        Self {
+            max_entries: self
+                .max_entries
+                .clamp(*Self::ENTRIES.start(), *Self::ENTRIES.end()),
+            max_total_bytes: clamp(self.max_total_bytes, GIB, &Self::TOTAL_GIB),
+            max_ratio: self
+                .max_ratio
+                .clamp(*Self::RATIO.start(), *Self::RATIO.end()),
+            ratio_grace_bytes: Self::default().ratio_grace_bytes,
+            min_free_bytes: clamp(self.min_free_bytes, MIB, &Self::RESERVE_MIB),
+        }
+    }
+
+    /// The extracted-size cap in whole GiB, as shown in the interface.
+    pub fn total_gib(&self) -> u64 {
+        self.max_total_bytes / GIB
+    }
+
+    pub fn set_total_gib(&mut self, gib: u64) {
+        self.max_total_bytes = gib.saturating_mul(GIB);
+    }
+
+    /// The free-space reserve in whole MiB, as shown in the interface.
+    pub fn reserve_mib(&self) -> u64 {
+        self.min_free_bytes / MIB
+    }
+
+    pub fn set_reserve_mib(&mut self, mib: u64) {
+        self.min_free_bytes = mib.saturating_mul(MIB);
     }
 }
 
@@ -1681,6 +1737,58 @@ mod tests {
         assert_eq!(limits.max_entries, DEFAULT_MAX_ENTRIES);
         assert!(limits.max_total_bytes >= 1 << 40);
         assert!(limits.ratio_grace_bytes >= 1 << 30);
+    }
+
+    #[test]
+    fn default_limits_are_inside_the_user_ranges() {
+        let limits = Limits::default();
+        assert_eq!(limits.bounded(), limits);
+        assert!(Limits::TOTAL_GIB.contains(&limits.total_gib()));
+        assert!(Limits::RATIO.contains(&limits.max_ratio));
+        assert!(Limits::ENTRIES.contains(&limits.max_entries));
+        assert!(Limits::RESERVE_MIB.contains(&limits.reserve_mib()));
+    }
+
+    #[test]
+    fn user_limits_can_never_turn_a_protection_off() {
+        let off = Limits {
+            max_entries: usize::MAX,
+            max_total_bytes: u64::MAX,
+            max_ratio: u64::MAX,
+            ratio_grace_bytes: u64::MAX,
+            min_free_bytes: u64::MAX,
+        }
+        .bounded();
+        assert_eq!(off.max_entries, *Limits::ENTRIES.end());
+        assert_eq!(off.total_gib(), *Limits::TOTAL_GIB.end());
+        assert_eq!(off.max_ratio, *Limits::RATIO.end());
+        assert_eq!(off.ratio_grace_bytes, Limits::default().ratio_grace_bytes);
+        assert_eq!(off.reserve_mib(), *Limits::RESERVE_MIB.end());
+
+        let zero = Limits {
+            max_entries: 0,
+            max_total_bytes: 0,
+            max_ratio: 0,
+            ratio_grace_bytes: 0,
+            min_free_bytes: 0,
+        }
+        .bounded();
+        assert_eq!(zero.max_entries, *Limits::ENTRIES.start());
+        assert_eq!(zero.max_total_bytes, 1 << 30);
+        assert_eq!(zero.max_ratio, *Limits::RATIO.start());
+        assert_eq!(zero.ratio_grace_bytes, Limits::default().ratio_grace_bytes);
+        assert_eq!(zero.min_free_bytes, 0);
+
+        let mut limits = Limits::default();
+        limits.set_total_gib(u64::MAX);
+        limits.set_reserve_mib(u64::MAX);
+        assert_eq!(limits.max_total_bytes, u64::MAX);
+        assert_eq!(limits.bounded().total_gib(), *Limits::TOTAL_GIB.end());
+        assert_eq!(limits.bounded().reserve_mib(), *Limits::RESERVE_MIB.end());
+        limits.set_total_gib(3);
+        limits.set_reserve_mib(5);
+        assert_eq!(limits.max_total_bytes, 3 << 30);
+        assert_eq!(limits.min_free_bytes, 5 << 20);
     }
 
     #[test]

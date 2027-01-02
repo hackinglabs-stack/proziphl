@@ -6,6 +6,17 @@ and the project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- *Safety limits* section (*Limiti di sicurezza*, collapsed by default) in
+  the *Extract* window: the maximum extracted size, maximum compression
+  ratio, maximum number of entries and free-space reserve can be changed for
+  a trusted archive. Every value is bounded (1 GiB-64 TiB, 100:1-1,000,000:1,
+  1,000-10,000,000 entries, 0 MiB-1 TiB) so no choice turns a protection off;
+  the values last until the program is closed and are never written to disk.
+  An extraction stopped by a limit now says where to change it. New tests
+  cover the bounds, the values kept for the next extraction and the message.
+
 ### Fixed
 
 - ZIP archives created or modified on Windows stored entry names in the
